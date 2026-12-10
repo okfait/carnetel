@@ -30,8 +30,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid #ff8a8f;outline-offset:2px}
 header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(4vw,14px) 10px;display:flex;align-items:center;gap:12px}
-.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.3px}
-.logo svg{width:32px;height:32px}
+.logo{display:flex;align-items:baseline;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.3px}
+.logo svg{width:32px;height:32px;align-self:center}
+.logo .tld{font-weight:600;font-size:15px;opacity:.55;margin-left:-9px;align-self:baseline}
 .sync{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:6px;opacity:.9}
 .dot{width:9px;height:9px;border-radius:50%;background:#ffcf5a}.dot.on{background:#5ee0a0}
 nav{display:flex;gap:6px;padding:10px max(4vw,14px);background:var(--paper);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4}
@@ -157,7 +158,7 @@ td.fin{font-weight:800}
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#fff"/><path d="M20.2 11a6.5 6.5 0 1 0 0 10" stroke="#b11117" stroke-width="4" fill="none" stroke-linecap="round"/></svg>Carnețel</div>
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#fff"/><path d="M20.2 11a6.5 6.5 0 1 0 0 10" stroke="#b11117" stroke-width="4" fill="none" stroke-linecap="round"/></svg>Carnețel<span class="tld">.ro</span></div>
   <div class="sync"><span class="dot" id="dot"></span><span id="syncT">se conectează…</span></div>
 </header>
 <nav id="nav" style="display:none"></nav>
@@ -447,9 +448,8 @@ function msgView(){
 function contView(){
   const k=myKid();if(!k)return '';
   return `<h2 class="t">Cont</h2><div class="card"><div class="row" style="flex-wrap:nowrap"><span class="av">${esc(ini(k.name))}</span><span><b>${esc(k.name)}</b><span class="note" style="display:block">Clasa ${esc(nm(S.classes,k.classId))}</span></span></div>
-  ${prev?'<button class="btn" id="pvOff" style="width:100%;margin-top:12px">Înapoi la profesor</button>':'<button class="btn sec" id="logout" style="width:100%;margin-top:12px">Ieși (alege alt elev)</button>'}</div>${homeTip}`;
+  ${prev?'<button class="btn" id="pvOff" style="width:100%;margin-top:12px">Înapoi la profesor</button>':'<button class="btn sec" id="logout" style="width:100%;margin-top:12px">Ieși (alege alt elev)</button>'}</div>`;
 }
-const homeTip=`<div class="card"><b>Pune aplicația pe ecranul telefonului</b><p class="note" style="margin:6px 0 0">Android (Chrome): apasă ⋮ sus în dreapta → <b>Adaugă pe ecranul de pornire</b> / <b>Instalează aplicația</b>.<br>iPhone (Safari): apasă butonul de share □↑ → <b>Adaugă pe ecranul principal</b>.</p></div>`;
 function setView(){
   if(ELEV())return contView();
   const cls=[...S.classes].sort(byName),subs=[...S.subjects].sort(byName);
@@ -468,7 +468,7 @@ function setView(){
   ${cls.length?`<div style="display:grid;gap:8px;margin-top:10px"><input type="text" id="nk" placeholder="Numele elevului"><input type="text" id="np" placeholder="Numele părintelui (opțional)"><select id="nkc" aria-label="Clasa">${cls.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn" id="addK">Adaugă elev</button></div>`:'<p class="note">Adaugă întâi o clasă.</p>'}</div>
   ${S.students.length?`<div class="card"><b>👁 Vezi ca elev</b><p class="note" style="margin:4px 0 8px">Vezi exact ce apare pe telefonul elevului. Nu se salvează nimic și te întorci la profesor fără PIN.</p><div class="row"><select id="pvk" aria-label="Elevul" style="flex:1">${[...S.students].sort(byName).map(k=>`<option value="${esc(k.id)}" ${k.id===sel.kid?'selected':''}>${esc(k.name)} · ${esc(nm(S.classes,k.classId))}</option>`).join('')}</select><button class="btn sec" id="pvGo">Vezi</button></div></div>`:''}
   <div class="card"><b>PIN profesor</b><p class="note" style="margin:4px 0 8px">Cu PIN-ul ăsta intri ca profesor pe orice telefon.</p><div class="row"><input type="password" inputmode="numeric" id="npin" placeholder="PIN nou (4-12 cifre)" autocomplete="off" style="flex:1"><button class="btn sec" id="chgPin">Schimbă</button></div>
-  <button class="btn del" id="logout" style="width:100%;margin-top:12px">Ieși din modul profesor</button></div>${homeTip}
+  <button class="btn del" id="logout" style="width:100%;margin-top:12px">Ieși din modul profesor</button></div>
   <p class="note">Tot ce schimbi aici apare imediat pe toate telefoanele care au aplicația.</p>`;
 }
 
