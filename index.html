@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Carnețel</title>
-<meta name="theme-color" content="#2448c9">
+<meta name="theme-color" content="#b11117">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,13 +22,13 @@
    PICTURE: the working app itself: class list and the big grade pad
    COLOUR and TYPE: ink blue band, white paper, coral for low grades; Manrope
    LAYOUT: phone-first single column, sticky top band, bottom sheet for a student */
-:root{color-scheme:light dark;--bg:light-dark(#f3f5fb,#0d1120);--paper:light-dark(#fff,#161b2e);--ink:light-dark(#14193a,#e8ebf7);--mut:light-dark(#68708f,#9aa2c0);--line:light-dark(#e2e6f2,#262d47);--blue:#2448c9;--blue2:light-dark(#e6ecff,#1d2850);--coral:#e5483a;--ok:#1d8a5b;--gold:#c98a00}
+:root{color-scheme:light dark;--bg:light-dark(#f7f3f3,#141011);--paper:light-dark(#fff,#1e1819);--ink:light-dark(#241a1b,#f2eaea);--mut:light-dark(#7a6d6e,#aaa0a1);--line:light-dark(#ede4e4,#342a2b);--blue:#b11117;--blue2:light-dark(#fbe5e6,#3b1517);--coral:#e0670d;--ok:#1d8a5b;--gold:#c98a00}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:3px solid #7aa0ff;outline-offset:2px}
+:focus-visible{outline:3px solid #ff8a8f;outline-offset:2px}
 header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(4vw,14px) 10px;display:flex;align-items:center;gap:12px}
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.3px}
 .logo svg{width:32px;height:32px}
@@ -37,7 +37,7 @@ header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding
 nav{display:flex;gap:6px;padding:10px max(4vw,14px);background:var(--paper);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4}
 nav button{flex:none;border:0;background:transparent;padding:10px 14px;border-radius:999px;font-weight:600;color:var(--mut);min-height:44px}
 nav button.act{background:var(--blue2);color:var(--blue)}
-:root[data-theme=dark] nav button.act{color:#a9bcff}
+:root[data-theme=dark] nav button.act{color:#ff9a9e}
 main{max-width:760px;margin:0 auto;padding:14px max(4vw,14px) 90px}
 .hello{background:var(--blue2);border-radius:14px;padding:10px 14px;text-align:center;font-weight:600;margin-bottom:12px}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
@@ -86,10 +86,10 @@ textarea{min-height:80px;resize:vertical}
 .pad button.lo{color:var(--coral)}.pad button.lo.act{background:var(--coral);color:#fff;border-color:var(--coral)}
 .gl{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
 .g{border:0;width:48px;height:48px;border-radius:50%;background:var(--blue2);color:var(--blue);font-weight:800;font-size:18px;position:relative}
-.g.lo{background:light-dark(#ffe6e3,#3a1a1a);color:var(--coral)}
+.g.lo{background:light-dark(#ffeedd,#3a2612);color:var(--coral)}
 .g small{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mut);white-space:nowrap;font-weight:600}
 .ab{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.ab .st{font-size:12px;font-weight:700;border-radius:7px;padding:2px 8px;background:light-dark(#ffe6e3,#3a1a1a);color:var(--coral)}
+.ab .st{font-size:12px;font-weight:700;border-radius:7px;padding:2px 8px;background:light-dark(#ffeedd,#3a2612);color:var(--coral)}
 .ab .st.m{background:light-dark(#dff5ea,#12301f);color:var(--ok)}
 .ab .sp{margin-left:auto;display:flex;gap:6px}
 .ab button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:6px 10px;font-size:13px;font-weight:600}
@@ -113,7 +113,7 @@ h2.t{font-size:22px;margin:4px 0 10px}
 .fi{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
 .fi:last-child{border-bottom:0}
 .ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;background:var(--blue2);color:var(--blue);font-size:17px}
-.ic.lo{background:light-dark(#ffe6e3,#3a1a1a);color:var(--coral)}
+.ic.lo{background:light-dark(#ffeedd,#3a2612);color:var(--coral)}
 .ic.ok{background:light-dark(#dff5ea,#12301f);color:var(--ok)}
 .ic.au{background:light-dark(#fff3d6,#33280c);color:var(--gold)}
 .fi b{display:block;font-size:15px}
@@ -134,14 +134,14 @@ td.fin{font-weight:800}
 /* bars */
 .bar{height:10px;border-radius:5px;background:var(--bg);overflow:hidden;margin:3px 0}
 .bar i{display:block;height:100%;background:var(--blue);border-radius:5px}
-.bar.cl i{background:light-dark(#a9b6dc,#4a5580)}
+.bar.cl i{background:light-dark(#dcb8ba,#6b3c3f)}
 /* homework / messages */
 .hw{padding:12px 0;border-bottom:1px solid var(--line)}
 .hw:last-child{border-bottom:0}
 .hw .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pill{font-size:12px;font-weight:700;border-radius:7px;padding:2px 8px;background:var(--blue2);color:var(--blue)}
 .pill.lib{background:light-dark(#fff3d6,#33280c);color:var(--gold)}
-.pill.late{background:light-dark(#ffe6e3,#3a1a1a);color:var(--coral)}
+.pill.late{background:light-dark(#ffeedd,#3a2612);color:var(--coral)}
 .hw p{margin:6px 0;white-space:pre-wrap}
 .hw a{color:var(--blue);font-weight:600;word-break:break-all}
 .sm{min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:4px 10px;font-size:13px;font-weight:600}
@@ -157,7 +157,7 @@ td.fin{font-weight:800}
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#fff"/><path d="M10 9h12M10 9v14" stroke="#2448c9" stroke-width="3" stroke-linecap="round"/><path d="M12 22c4 0 6-2 6-6" stroke="#e5483a" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="22" cy="12" r="2.4" fill="#e5483a"/></svg>Carnețel</div>
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#fff"/><path d="M20.2 11a6.5 6.5 0 1 0 0 10" stroke="#b11117" stroke-width="4" fill="none" stroke-linecap="round"/></svg>Carnețel</div>
   <div class="sync"><span class="dot" id="dot"></span><span id="syncT">se conectează…</span></div>
 </header>
 <nav id="nav" style="display:none"></nav>
