@@ -158,7 +158,7 @@ td.fin{font-weight:800}
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#fff"/><path d="M20.2 11a6.5 6.5 0 1 0 0 10" stroke="#b11117" stroke-width="4" fill="none" stroke-linecap="round"/></svg>Carnețel<span class="tld">.ro</span></div>
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#b11117" stroke="#fff" stroke-width="2"/><path d="M20.2 11a6.5 6.5 0 1 0 0 10" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>Carnețel<span class="tld">.ro</span></div>
   <div class="sync"><span class="dot" id="dot"></span><span id="syncT">se conectează…</span></div>
 </header>
 <nav id="nav" style="display:none"></nav>
@@ -348,14 +348,14 @@ function parView(){
   if(ptab==='nou'){
     const seen=seenMark[k.id]??+(ls.get('c_seen_'+k.id)||0);seenMark[k.id]=seen;ls.set('c_seen_'+k.id,String(Date.now()));
     const items=[
-      ...G.map(x=>({ts:tsOf(x),ic:esc(x.value),c:isLo(x.value)?'lo':'',t:`${typeof x.value==='number'?'Nota':'Calificativ'} ${esc(x.value)} la ${esc(nm(S.subjects,x.subjectId))}`,d:fd(x.date)})),
-      ...A.map(x=>({ts:tsOf(x),ic:'A',c:x.motivated?'ok':'lo',t:`Absență ${x.motivated?'motivată':'nemotivată'} · ${esc(nm(S.subjects,x.subjectId))}`,d:fd(x.date)})),
-      ...S.conduct.filter(x=>x.studentId===k.id).map(x=>{const t=CTYPES[x.type]||CTYPES.lauda;return {ts:tsOf(x),ic:t.i,c:t.c,t:`${t.t} · ${esc(nm(S.subjects,x.subjectId))}`,d:esc(x.text||'')}}),
+      ...G.map(x=>({ts:tsOf(x),dt:x.date,ic:esc(x.value),c:isLo(x.value)?'lo':'',t:`${typeof x.value==='number'?'Nota':'Calificativ'} ${esc(x.value)} la ${esc(nm(S.subjects,x.subjectId))}`,d:fd(x.date)})),
+      ...A.map(x=>({ts:tsOf(x),dt:x.date,ic:'A',c:x.motivated?'ok':'lo',t:`Absență ${x.motivated?'motivată':'nemotivată'} · ${esc(nm(S.subjects,x.subjectId))}`,d:fd(x.date)})),
+      ...S.conduct.filter(x=>x.studentId===k.id).map(x=>{const t=CTYPES[x.type]||CTYPES.lauda;return {ts:tsOf(x),dt:x.date,ic:t.i,c:t.c,t:`${t.t} · ${esc(nm(S.subjects,x.subjectId))}`,d:esc(x.text||'')}}),
       ...S.teme.filter(x=>x.classId===k.classId).map(x=>({ts:tsOf(x),ic:x.kind==='lib'?'📚':'✎',c:'',t:`${x.kind==='lib'?'Material nou':'Temă nouă'} la ${esc(nm(S.subjects,x.subjectId))}`,d:esc(x.text||'').slice(0,90)+(x.due?' · termen '+fds(x.due):'')})),
       ...S.mesaje.filter(x=>x.classId===k.classId&&(!x.studentId||x.studentId===k.id)).map(x=>({ts:tsOf(x),ic:x.studentId?'✉':'📣',c:x.studentId?'':'au',t:`${x.studentId?'Mesaj':'Anunț'} de la ${esc(x.from||'?')}`,d:esc(x.text||'').slice(0,90)}))
-    ].sort((p,q)=>q.ts-p.ts).slice(0,30);
+    ].map(i=>({...i,k:i.dt?(Date.parse(i.dt+'T00:00')||i.ts)+(i.ts%86400000)/1e3:i.ts})).sort((p,q)=>q.k-p.k).slice(0,30);
     body=`<div class="stats"><div class="stat"><b class="${gen!=null&&gen<5?'low':''}">${P?gm.length:fa(gen)}</b><span>${P?'CALIFICATIVE':'MEDIA'}</span></div><div class="stat"><b>${am.filter(x=>x.motivated).length}/<span style="color:var(--coral);font-size:inherit">${am.length}</span></b><span>ABSENȚE</span></div><div class="stat"><b class="${pv!=null&&pv<7?'low':''}">${pv??'–'}</b><span>PURTARE</span></div></div>
-    <div class="card"><b>Ce e nou</b>${items.length?items.map(i=>`<div class="fi"><span class="ic ${i.c}">${i.ic}</span><span style="flex:1"><b>${i.t}${i.ts>seen&&seen?'<span class="new">NOU</span>':''}</b><span class="note">${i.d}</span></span><span class="note" style="flex:none">${esc(ago(i.ts))}</span></div>`).join(''):'<div class="empty">Nimic încă.</div>'}</div>`;
+    <div class="card"><b>Ce e nou</b>${items.length?items.map(i=>`<div class="fi"><span class="ic ${i.c}">${i.ic}</span><span style="flex:1"><b>${i.t}${i.ts>seen&&seen?'<span class="new">NOU</span>':''}</b><span class="note">${i.d}</span></span><span class="note" style="flex:none">${i.dt?'':esc(ago(i.ts))}</span></div>`).join(''):'<div class="empty">Nimic încă.</div>'}</div>`;
   }else if(ptab==='note'){
     body=`${subs.map(s=>{const g=gm.filter(x=>x.subjectId===s.id).sort((p,q)=>p.date<q.date?-1:1),a=am.filter(x=>x.subjectId===s.id),av=avg(g);
       const cs=S.conduct.filter(x=>x.studentId===k.id&&x.subjectId===s.id&&x.module===m);
@@ -455,15 +455,14 @@ function setView(){
   const cls=[...S.classes].sort(byName),subs=[...S.subjects].sort(byName);
   const M=+S.settings.modules||5;
   return `<h2 class="t">Setări</h2>
-  <div class="card"><div class="lbl">Numele profesorului</div><div class="row"><input type="text" id="tn" value="${esc(S.settings.teacher||'')}" placeholder="ex. Prof. Ionescu" style="flex:1"><button class="btn" id="saveT">Salvează</button></div>
-  <div class="lbl" style="margin-top:12px">Anul școlar</div><div class="row"><input type="text" id="yr" value="${esc(S.settings.year||'2025-2026')}" style="flex:1"><button class="btn sec" id="saveY">Salvează</button></div>
+  <div class="card"><b>Profesorul</b><div style="display:grid;gap:8px;margin-top:8px"><input type="text" id="tn" value="${esc(S.settings.teacher||'')}" placeholder="Numele tău, ex. Prof. Ionescu" aria-label="Numele profesorului"><input type="text" id="ns" placeholder="${subs.length?'Mai adaugi o materie? ex. Fizică':'Materia pe care o predai, ex. Matematică'}" aria-label="Materia"><button class="btn" id="saveT">Salvează</button></div>
+  ${subs.length?`<div class="lbl" style="margin-top:12px">Materiile tale</div>${subs.map(c=>`<div class="li"><span>${esc(c.name)}</span><button data-rm="subjects|${esc(c.id)}">Șterge</button></div>`).join('')}`:''}</div>
+  <div class="card"><div class="lbl">Anul școlar</div><div class="row"><input type="text" id="yr" value="${esc(S.settings.year||'2025-2026')}" style="flex:1"><button class="btn sec" id="saveY">Salvează</button></div>
   <div class="lbl" style="margin-top:12px">Câte module are anul</div><div class="chips">${[2,3,4,5].map(n=>`<button class="chip ${n===M?'act':''}" data-nm="${n}">${n}</button>`).join('')}</div>
   <div class="lbl" style="margin-top:12px">Modulul de acum</div><div class="chips">${mods().map(x=>`<button class="chip ${x===String(S.settings.currentModule||1)?'act':''}" data-cm="${x}">Modulul ${x}</button>`).join('')}</div></div>
   <div class="card"><b>Clase</b>${cls.map(c=>`<div class="li"><span>${esc(c.name)} <span class="note">· ${S.students.filter(k=>k.classId===c.id).length} elevi${c.primar?' · primar (calificative)':''}</span></span><button data-pr="${esc(c.id)}" style="color:var(--blue)">${c.primar?'Note 1-10':'Calificative'}</button><button data-rm="classes|${esc(c.id)}">Șterge</button></div>`).join('')}
   <div class="row" style="margin-top:10px"><input type="text" id="nc" placeholder="ex. 10A" style="flex:1"><button class="btn" id="addC">Adaugă</button></div>
   <label class="chk"><input type="checkbox" id="ncp"> Clasă primară (FB, B, S, I în loc de note)</label></div>
-  <div class="card"><b>Materii</b>${subs.map(c=>`<div class="li"><span>${esc(c.name)}</span><button data-rm="subjects|${esc(c.id)}">Șterge</button></div>`).join('')}
-  <div class="row" style="margin-top:10px"><input type="text" id="ns" placeholder="ex. Fizică" style="flex:1"><button class="btn" id="addS">Adaugă</button></div></div>
   <div class="card"><b>Elevi</b>${[...S.students].sort(byName).map(k=>`<div class="li"><span>${esc(k.name)} <span class="note">· ${esc(nm(S.classes,k.classId))}${k.parent?' · părinte: '+esc(k.parent):''}</span></span><button data-rm="students|${esc(k.id)}">Șterge</button></div>`).join('')}
   ${cls.length?`<div style="display:grid;gap:8px;margin-top:10px"><input type="text" id="nk" placeholder="Numele elevului"><input type="text" id="np" placeholder="Numele părintelui (opțional)"><select id="nkc" aria-label="Clasa">${cls.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn" id="addK">Adaugă elev</button></div>`:'<p class="note">Adaugă întâi o clasă.</p>'}</div>
   ${S.students.length?`<div class="card"><b>👁 Vezi ca elev</b><p class="note" style="margin:4px 0 8px">Vezi exact ce apare pe telefonul elevului. Nu se salvează nimic și te întorci la profesor fără PIN.</p><div class="row"><select id="pvk" aria-label="Elevul" style="flex:1">${[...S.students].sort(byName).map(k=>`<option value="${esc(k.id)}" ${k.id===sel.kid?'selected':''}>${esc(k.name)} · ${esc(nm(S.classes,k.classId))}</option>`).join('')}</select><button class="btn sec" id="pvGo">Vezi</button></div></div>`:''}
@@ -536,10 +535,13 @@ $('#main').addEventListener('click',e=>{
   if(d.dh){ask('Ștergi tema / materialul?',()=>{del('teme',d.dh);toast('Șters')});return}
   if(d.dm){ask('Ștergi mesajul?',()=>del('mesaje',d.dm));return}
   const v=id=>($(id)?.value||'').trim();
-  if(t.id==='saveT'){put('settings','main',{...S.settings,teacher:v('#tn')});toast('Salvat');return}
+  if(t.id==='saveT'){const tn=v('#tn'),sn=v('#ns');if(!tn&&!sn)return toast('Scrie numele și materia');
+    if(tn&&tn!==(S.settings.teacher||''))put('settings','main',{...S.settings,teacher:tn});
+    let added=0;if(sn&&!S.subjects.some(x=>(x.name||'').trim().toLowerCase()===sn.toLowerCase())){put('subjects',uid(),{name:sn});added=1}
+    if($('#ns'))$('#ns').value='';
+    toast(!S.classes.length?'Salvat ✓ Acum adaugă o clasă mai jos':added||S.subjects.length?'Salvat ✓ Apasă pe Profesor ca să pui note':'Salvat ✓');return}
   if(t.id==='saveY'){put('settings','main',{...S.settings,year:v('#yr')});toast('Salvat');return}
   if(t.id==='addC'&&v('#nc')){put('classes',uid(),{name:v('#nc'),primar:!!$('#ncp')?.checked});return}
-  if(t.id==='addS'&&v('#ns')){put('subjects',uid(),{name:v('#ns')});return}
   if(t.id==='addK'&&v('#nk')){put('students',uid(),{name:v('#nk'),parent:v('#np'),classId:v('#nkc')});toast('Elev adăugat');return}
   if(t.id==='orEd'){orEdit=!orEdit;render();return}
   if(t.id==='orH'){const H=+(S.settings.hours||6);put('settings','main',{...S.settings,hours:H<8?H+1:6});return}
