@@ -1,4 +1,4 @@
-# Carnețel
+# NoteInCatalog
 
 Catalog școlar simplu care merge pe telefon (îl pui pe ecranul de pornire).
 

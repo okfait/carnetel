@@ -1,6 +1,6 @@
 {
-  "name": "Carnețel",
-  "short_name": "Carnețel",
+  "name": "NoteInCatalog",
+  "short_name": "NoteInCatalog",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
