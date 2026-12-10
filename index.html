@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carnețel</title>
+<meta name="theme-color" content="#2448c9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Carnețel">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, friendly school tool, clear like a teacher's notebook
+   IDEA: a squared school notebook (carnet) with grades written in ink
+   PICTURE: the working app itself: class list and the big grade pad
+   COLOUR and TYPE: ink blue band, white paper, coral for low grades; Manrope
+   LAYOUT: phone-first single column, sticky top band, bottom sheet for a student */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fb,#0d1120);--paper:light-dark(#fff,#161b2e);--ink:light-dark(#14193a,#e8ebf7);--mut:light-dark(#68708f,#9aa2c0);--line:light-dark(#e2e6f2,#262d47);--blue:#2448c9;--blue2:light-dark(#e6ecff,#1d2850);--coral:#e5483a;--ok:#1d8a5b;--gold:#c98a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #7aa0ff;outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(4vw,14px) 10px;display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.3px}
+.logo svg{width:32px;height:32px}
+.sync{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:6px;opacity:.9}
+.dot{width:9px;height:9px;border-radius:50%;background:#ffcf5a}.dot.on{background:#5ee0a0}
+nav{display:flex;gap:6px;padding:10px max(4vw,14px);background:var(--paper);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4}
+nav button{flex:none;border:0;background:transparent;padding:10px 14px;border-radius:999px;font-weight:600;color:var(--mut);min-height:44px}
+nav button.act{background:var(--blue2);color:var(--blue)}
+:root[data-theme=dark] nav button.act{color:#a9bcff}
+main{max-width:760px;margin:0 auto;padding:14px max(4vw,14px) 90px}
+.hello{background:var(--blue2);border-radius:14px;padding:10px 14px;text-align:center;font-weight:600;margin-bottom:12px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+select,input[type=text],input[type=date],input[type=url],textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:8px 12px;font-size:16px}
+textarea{min-height:80px;resize:vertical}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0}
+.chip{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600;font-size:14px}
+.chip.act{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.lbl{font-size:13px;color:var(--mut);font-weight:600;margin:4px 0 6px}
+.stu{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--paper);border:0;border-bottom:1px solid var(--line);padding:14px 4px;min-height:64px}
+.stu:last-child{border-bottom:0}
+.av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--blue2);color:var(--blue);font-weight:800}
+.stu b{display:block;font-size:16px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.tag{font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:1px 7px;font-weight:600;white-space:nowrap}
+.tag em{font-style:normal;color:var(--coral)}
+.med{margin-left:auto;font-weight:800;font-size:20px;white-space:nowrap}
+.low{color:var(--coral)}
+.empty{text-align:center;color:var(--mut);padding:26px 10px}
+.btn{border:0;border-radius:12px;min-height:46px;padding:10px 16px;font-weight:700;background:var(--blue);color:#fff}
+.btn.sec{background:var(--blue2);color:var(--blue)}
+.btn.del{background:transparent;color:var(--coral);border:1px solid var(--line)}
+.btn:disabled{opacity:.45}
+.shade{position:fixed;inset:0;background:#0008;z-index:10;display:none}
+.shade.open{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--paper);border-radius:22px 22px 0 0;z-index:11;transform:translateY(105%);transition:transform .25s ease;max-width:760px;margin:0 auto;padding-bottom:env(safe-area-inset-bottom)}
+.sheet:not(.open){visibility:hidden;transition:transform .25s ease,visibility 0s .25s}.sheet.open{transform:none}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+.shead{background:var(--blue);color:#fff;padding:16px 18px;border-radius:22px 22px 0 0;display:flex;align-items:flex-start;gap:10px;position:sticky;top:0;z-index:2}
+.shead h2{margin:0;font-size:22px;line-height:1.1}
+.shead small{opacity:.8}
+.x{margin-left:auto;background:#fff2;border:0;color:#fff;width:40px;height:40px;border-radius:50%;font-size:20px;flex:none}
+.sbody{padding:16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.stat{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;background:var(--paper)}
+.stat b{display:block;font-size:26px;line-height:1.1}
+.stat span{font-size:12px;color:var(--mut);font-weight:600}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;background:var(--bg);padding:4px;border-radius:14px;margin-bottom:14px;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;border-radius:10px;min-height:44px;font-weight:700;color:var(--mut);font-size:14px;padding:4px}
+.seg button.act{background:var(--ink);color:var(--paper)}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.pad.q{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pad button{aspect-ratio:1;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:800;max-width:64px;justify-self:center;width:100%}
+.pad button.act{background:var(--blue);color:#fff;border-color:var(--blue)}
+.pad button.lo{color:var(--coral)}.pad button.lo.act{background:var(--coral);color:#fff;border-color:var(--coral)}
+.gl{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.g{border:0;width:48px;height:48px;border-radius:50%;background:var(--blue2);color:var(--blue);font-weight:800;font-size:18px;position:relative}
+.g.lo{background:light-dark(#ffe6e3,#3a1a1a);color:var(--coral)}
+.g small{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mut);white-space:nowrap;font-weight:600}
+.ab{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ab .st{font-size:12px;font-weight:700;border-radius:7px;padding:2px 8px;background:light-dark(#ffe6e3,#3a1a1a);color:var(--coral)}
+.ab .st.m{background:light-dark(#dff5ea,#12301f);color:var(--ok)}
+.ab .sp{margin-left:auto;display:flex;gap:6px}
+.ab button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:6px 10px;font-size:13px;font-weight:600}
+.mh{font-size:12px;font-weight:800;color:var(--mut);letter-spacing:.02em;border-bottom:1px solid var(--line);padding-bottom:4px;margin-top:8px}
+.subj{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.subj h3{margin:0;font-size:18px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:12px;font-weight:600;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.dlg{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:#0009;padding:20px}
+.dlg.open{display:grid}
+.dlg .card{max-width:360px;width:100%}
+.li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.li span{flex:1}
+.li button{min-height:40px;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:4px 10px;color:var(--coral);font-weight:700}
+.note{font-size:13px;color:var(--mut)}
+h2.t{font-size:22px;margin:4px 0 10px}
+/* feed */
+.fi{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.fi:last-child{border-bottom:0}
+.ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;background:var(--blue2);color:var(--blue);font-size:17px}
+.ic.lo{background:light-dark(#ffe6e3,#3a1a1a);color:var(--coral)}
+.ic.ok{background:light-dark(#dff5ea,#12301f);color:var(--ok)}
+.ic.au{background:light-dark(#fff3d6,#33280c);color:var(--gold)}
+.fi b{display:block;font-size:15px}
+.fi .note{display:block}
+.new{font-size:10px;font-weight:800;background:var(--coral);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+/* table */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{font-size:12px;color:var(--mut);font-weight:700}
+td:first-child,th:first-child{text-align:left;white-space:normal}
+td.fin{font-weight:800}
+/* orar */
+.orar{table-layout:fixed}.orar td{font-size:12px;white-space:normal;vertical-align:top;word-break:break-word;padding:8px 3px}.orar th{padding:8px 3px}.orar th:first-child{width:30px}
+.orar td.h{font-weight:800;color:var(--mut)}
+.orar th.today{color:var(--blue)}
+.orar select{min-height:38px;padding:4px;font-size:13px;border-radius:8px}
+/* bars */
+.bar{height:10px;border-radius:5px;background:var(--bg);overflow:hidden;margin:3px 0}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:5px}
+.bar.cl i{background:light-dark(#a9b6dc,#4a5580)}
+/* homework / messages */
+.hw{padding:12px 0;border-bottom:1px solid var(--line)}
+.hw:last-child{border-bottom:0}
+.hw .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font-size:12px;font-weight:700;border-radius:7px;padding:2px 8px;background:var(--blue2);color:var(--blue)}
+.pill.lib{background:light-dark(#fff3d6,#33280c);color:var(--gold)}
+.pill.late{background:light-dark(#ffe6e3,#3a1a1a);color:var(--coral)}
+.hw p{margin:6px 0;white-space:pre-wrap}
+.hw a{color:var(--blue);font-weight:600;word-break:break-all}
+.sm{min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--paper);padding:4px 10px;font-size:13px;font-weight:600}
+.sm.on{background:light-dark(#dff5ea,#12301f);color:var(--ok);border-color:transparent}
+.msg{max-width:86%;padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line);margin:8px 0}
+.msg.me{margin-left:auto;background:var(--blue2);border-color:transparent}
+.msg.ann{max-width:100%;background:light-dark(#fff8e6,#2a2210);border-color:light-dark(#f1dca3,#4a3a14)}
+.msg .who{font-size:12px;font-weight:700;color:var(--mut)}
+.msg p{margin:2px 0 0;white-space:pre-wrap}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;min-height:40px}
+.chk input{width:20px;height:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="8" fill="#fff"/><path d="M10 9h12M10 9v14" stroke="#2448c9" stroke-width="3" stroke-linecap="round"/><path d="M12 22c4 0 6-2 6-6" stroke="#e5483a" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="22" cy="12" r="2.4" fill="#e5483a"/></svg>Carnețel</div>
+  <div class="sync"><span class="dot" id="dot"></span><span id="syncT">se conectează…</span></div>
+</header>
+<nav id="nav" style="display:none"></nav>
+<main id="main"><div class="empty">Se încarcă catalogul…</div></main>
+<div class="shade" id="shade"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="dlg" id="dlg"><div class="card"><p id="dlgT" style="margin-top:0;font-weight:600"></p><div class="row" style="justify-content:flex-end"><button class="btn sec" id="dlgNo">Nu</button><button class="btn" id="dlgYes" style="background:var(--coral)">Da, șterge</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,16);
+const pad2=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
+const LUNI=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','noi','dec'];
+const ZILE=['Luni','Marți','Miercuri','Joi','Vineri'],ZS=['Lun','Mar','Mie','Joi','Vin'];
+const fd=s=>{if(!s)return '';const [y,m,d]=String(s).split('-');return +d+' '+LUNI[+m-1]+' '+y};
+const fds=s=>{if(!s)return '';const [y,m,d]=String(s).split('-');return +d+' '+LUNI[+m-1]};
+const num=a=>a.filter(g=>typeof g.value==='number');
+const avg=a=>{a=num(a);return a.length?a.reduce((s,g)=>s+g.value,0)/a.length:null};
+const mean=a=>{a=a.filter(v=>v!=null);return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
+const fa=v=>v==null?'–':v.toFixed(2);
+const isLo=v=>(typeof v==='number'&&v<5)||v==='I';
+const ini=n=>String(n).split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+const ago=ts=>{if(!ts)return '';const s=(Date.now()-ts)/1000;if(s<90)return 'acum';if(s<3600)return Math.round(s/60)+' min';if(s<86400)return Math.round(s/3600)+' h';const d=new Date(ts);return d.getDate()+' '+LUNI[d.getMonth()]+' '+pad2(d.getHours())+':'+pad2(d.getMinutes())};
+const tsOf=x=>x.ts||(x.date?Date.parse(x.date+'T12:00:00'):0);
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const CALIF=['FB','B','S','I'];
+const CTYPES={lauda:{t:'Laudă',i:'⭐',c:'au'},plus:{t:'Plus',i:'+',c:'ok'},atent:{t:'Atenționare',i:'!',c:'lo'}};
+
+const COLS=['classes','subjects','students','grades','absences','conduct','purtare','orar','teme','mesaje'];
+const S={settings:{}};COLS.forEach(c=>S[c]=[]);
+const loaded=new Set();
+let mode=ls.get('c_mode')||'',pin=ls.get('c_pin')||'',pinBox=false,hasPin=null;
+const ELEV=()=>mode==='elev',PROF=()=>mode==='prof';
+let db=null,view=mode==='prof'?'prof':'par',sel={subj:ls.get('c_subj')||'',cls:ls.get('c_cls')||'',mod:ls.get('c_mod')||'',kid:ls.get('c_kid')||'',ocls:ls.get('c_ocls')||''};
+let open=null,tab='note',pick=null,gDate=today(),aDate=today(),ptab='nou',ctab='cat',orEdit=false,ctype='lauda';
+let me=ls.get('c_me')||'';
+const lastSeen=+(ls.get('c_seen_'+sel.kid)||0);let seenMark={};
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+let dlgCb=null;
+function ask(t,cb,yes){$('#dlgT').textContent=t;$('#dlgYes').textContent=yes||(/^Ieși/.test(t)?'Da, ieși':'Da, șterge');dlgCb=cb;$('#dlg').classList.add('open')}
+$('#dlgNo').onclick=()=>{$('#dlg').classList.remove('open');dlgCb=null};
+$('#dlgYes').onclick=()=>{$('#dlg').classList.remove('open');const c=dlgCb;dlgCb=null;c&&c()};
+
+const byName=(a,b)=>String(a.name).localeCompare(String(b.name),'ro');
+const mods=()=>{const n=+S.settings.modules||5;return Array.from({length:n},(_,i)=>String(i+1))};
+const curMod=()=>sel.mod&&mods().includes(sel.mod)?sel.mod:String(S.settings.currentModule||1);
+const nm=(arr,id)=>(arr.find(x=>x.id===id)||{}).name||'?';
+const clsOf=id=>S.classes.find(c=>c.id===id)||{};
+const primar=clsId=>!!clsOf(clsId).primar;
+const purt=(kid,m)=>{const p=S.purtare.find(x=>x.id===kid+'_'+m);return p?p.value:null};
+const modChips=m=>`<div class="chips">${mods().map(x=>`<button class="chip ${x===m?'act':''}" data-mod="${x}">Modulul ${x}</button>`).join('')}</div>`;
+const segs=(name,cur,items)=>`<div class="seg">${items.map(([k,t])=>`<button data-${name}="${k}" class="${cur===k?'act':''}">${t}</button>`).join('')}</div>`;
+const clsPick=()=>{if(ELEV()){sel.ocls=(myKid()||{}).classId||'';return ''}const cls=[...S.classes].sort(byName);if(!cls.find(c=>c.id===sel.ocls))sel.ocls=(cls.find(c=>c.id===sel.cls)||cls[0]||{}).id||'';
+  return `<div class="card"><div class="lbl">Clasa</div><select id="ocls" aria-label="Clasa">${cls.map(c=>`<option value="${esc(c.id)}" ${c.id===sel.ocls?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`};
+
+const D={};[...COLS,'settings'].forEach(c=>D[c]=new Map());
+function sync(col){if(col==='settings'){const m=D.settings.get('main');S.settings=m?{...m}:{};return}S[col]=[...D[col].entries()].map(([id,d])=>({...d,id}))}
+function setDoc(col,id,data){if(!D[col])return;if(data==null)D[col].delete(id);else D[col].set(id,data);sync(col)}
+async function rpc(fn,args){const {data,error}=await db.rpc(fn,args);if(error)throw error;return data}
+function bad(r,t){if(r==='pin'){toast('PIN greșit. Intră din nou ca profesor.');logout()}else if(r==='blocat')toast('Prea multe încercări greșite. Mai așteaptă 15 minute.');else toast(t)}
+async function put(col,id,data){
+  if(!db)return toast('Nu e conexiune');if(!PROF())return toast('Doar profesorul poate schimba asta');
+  const old=D[col].get(id);setDoc(col,id,data);render();
+  let r;try{r=await rpc('admin_put',{p:pin,c:col,i:id,d:data})}catch(e){r='err'}
+  if(r!=='ok'){setDoc(col,id,old===undefined?null:old);render();bad(r,'Nu s-a salvat. Încearcă din nou.')}}
+async function del(col,id){
+  if(!db||!PROF())return;const old=D[col].get(id);setDoc(col,id,null);render();
+  let r;try{r=await rpc('admin_del',{p:pin,c:col,i:id})}catch(e){r='err'}
+  if(r!=='ok'){if(old!==undefined)setDoc(col,id,old);render();bad(r,'Nu s-a șters. Încearcă din nou.')}}
+async function elevTema(tid,kid,v){const h=D.teme.get(tid);if(!h)return;setDoc('teme',tid,{...h,done:{...(h.done||{}),[kid]:v}});render();
+  let r;try{r=await rpc('elev_tema',{t:tid,k:kid,v})}catch(e){r='err'}if(r!=='ok'){setDoc('teme',tid,h);render();toast('Nu s-a salvat.')}}
+async function elevMsg(id,data){setDoc('mesaje',id,data);render();
+  let r;try{r=await rpc('elev_msg',{i:id,d:data})}catch(e){r='err'}if(r!=='ok'){setDoc('mesaje',id,null);render();toast('Nu s-a trimis. Încearcă din nou.')}}
+function logout(){mode='';pin='';ls.set('c_mode','');ls.set('c_pin','');pinBox=false;open=null;drawSheet();render();scrollTo(0,0)}
+const myKid=()=>S.students.find(x=>x.id===sel.kid);
+
+/* ---------- START ---------- */
+function startView(){
+  const kids=[...S.students].sort(byName);
+  return `<div class="card" style="text-align:center"><h2 class="t" style="margin:6px 0">Bine ai venit 👋</h2><p class="note" style="margin:0">Alege elevul ca să vezi notele, absențele, orarul și temele.</p></div>
+  <div class="card"><b>Cine ești?</b>${kids.length?kids.map(k=>`<button class="stu" data-login="${esc(k.id)}"><span class="av">${esc(ini(k.name))}</span><span><b>${esc(k.name)}</b><span class="note">Clasa ${esc(nm(S.classes,k.classId))}</span></span></button>`).join(''):'<div class="empty">Nu sunt elevi încă. Profesorul trebuie să-i adauge întâi.</div>'}</div>
+  <div style="text-align:center;margin-top:28px">${pinBox?`<div class="card" style="text-align:left"><div class="lbl">${hasPin===false?'Alege un PIN de profesor (4-12 cifre). Ține-l minte!':'PIN-ul de profesor'}</div><div class="row"><input type="password" inputmode="numeric" id="pinI" autocomplete="off" style="flex:1" aria-label="PIN"><button class="btn" id="pinGo">${hasPin===false?'Salvează':'Intră'}</button></div></div>`:`<button class="sm" id="pinShow" style="border:0;background:none;color:var(--mut)">Profesor? Intră cu PIN</button>`}</div>`;
+}
+
+/* ---------- PROFESOR ---------- */
+function profView(){
+  const subs=[...S.subjects].sort(byName),cls=[...S.classes].sort(byName);
+  if(!subs.length||!cls.length)return `<div class="card empty">Nu ai încă materii sau clase.<br><br><button class="btn" data-go="set">Adaugă în Setări</button></div>`;
+  if(!subs.find(s=>s.id===sel.subj))sel.subj=subs[0].id;
+  if(!cls.find(c=>c.id===sel.cls))sel.cls=cls[0].id;
+  const m=curMod(),P=primar(sel.cls);
+  const opts=[];subs.forEach(s=>cls.forEach(c=>opts.push(`<option value="${esc(s.id)}|${esc(c.id)}" ${s.id===sel.subj&&c.id===sel.cls?'selected':''}>${esc(s.name)} · ${esc(c.name)}</option>`)));
+  const kids=S.students.filter(k=>k.classId===sel.cls).sort(byName);
+  const rows=kids.map(k=>{
+    const g=S.grades.filter(x=>x.studentId===k.id&&x.subjectId===sel.subj&&x.module===m);
+    const a=S.absences.filter(x=>x.studentId===k.id&&x.subjectId===sel.subj&&x.module===m);
+    return {k,g,a,av:avg(g)}});
+  const list=rows.map(({k,g,a,av})=>{
+    const mo=a.filter(x=>x.motivated).length;const last=g.length?[...g].sort((p,q)=>tsOf(p)-tsOf(q)).pop().value:null;
+    return `<button class="stu" data-kid="${esc(k.id)}"><span class="av">${esc(ini(k.name))}</span><span><b>${esc(k.name)}</b><span class="tags"><span class="tag">NOTE: <em>${g.length}</em></span><span class="tag">ABSENȚE: ${mo}/<em>${a.length}</em></span></span></span><span class="med ${P?(isLo(last)?'low':''):(av!=null&&av<5?'low':'')}">${P?esc(last??'–'):fa(av)}</span></button>`}).join('');
+  let body;
+  if(ctab==='cat'){
+    body=`<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(nm(S.subjects,sel.subj))} · ${esc(nm(S.classes,sel.cls))}</b><span class="note">${kids.length} elevi${P?' · calificative':''}</span></div>
+    ${kids.length?list:`<div class="empty">Nu sunt elevi în clasa asta.<br><br><button class="btn sec" data-go="set">Adaugă elevi</button></div>`}</div>`;
+  }else{
+    const allG=rows.flatMap(r=>r.g),allA=rows.flatMap(r=>r.a);
+    const cav=mean(rows.map(r=>r.av));
+    const risk=rows.filter(r=>r.av!=null&&r.av<5),none=rows.filter(r=>!r.g.length);
+    const nem=allA.filter(x=>!x.motivated).length;
+    const dist=P?CALIF.map(c=>[c,allG.filter(x=>x.value===c).length]):[10,9,8,7,6,5,4,3,2,1].map(n=>[n,allG.filter(x=>x.value===n).length]);
+    const mx=Math.max(1,...dist.map(d=>d[1]));
+    const topA=[...rows].sort((p,q)=>q.a.length-p.a.length).filter(r=>r.a.length).slice(0,5);
+    body=`<div class="stats"><div class="stat"><b class="${cav!=null&&cav<5?'low':''}">${P?allG.length:fa(cav)}</b><span>${P?'CALIFICATIVE':'MEDIA CLASEI'}</span></div><div class="stat"><b>${allG.length}</b><span>NOTE PUSE</span></div><div class="stat"><b class="${nem?'low':''}">${nem}</b><span>ABS. NEMOTIVATE</span></div></div>
+    <div class="card"><b>Câte note de fiecare</b>${dist.map(([n,c])=>`<div class="row" style="flex-wrap:nowrap;gap:10px;margin-top:6px"><span style="width:28px;font-weight:800" class="${isLo(n)?'low':''}">${n}</span><div class="bar" style="flex:1"><i style="width:${c/mx*100}%"></i></div><span class="note" style="width:24px;text-align:right">${c}</span></div>`).join('')}</div>
+    ${P?'':`<div class="card"><b>Elevi cu media sub 5</b>${risk.length?risk.map(r=>`<div class="li"><span>${esc(r.k.name)}</span><b class="low">${fa(r.av)}</b></div>`).join(''):'<p class="note">Niciunul. 👏</p>'}</div>`}
+    <div class="card"><b>Elevi fără nicio notă în modul</b>${none.length?none.map(r=>`<div class="li"><span>${esc(r.k.name)}</span></div>`).join(''):'<p class="note">Toți au cel puțin o notă.</p>'}</div>
+    <div class="card"><b>Cele mai multe absențe</b>${topA.length?topA.map(r=>`<div class="li"><span>${esc(r.k.name)}</span><span class="note" style="flex:none">${r.a.filter(x=>x.motivated).length} motivate / <b class="low">${r.a.length}</b></span></div>`).join(''):'<p class="note">Nicio absență în modul.</p>'}</div>`;
+  }
+  return `<div class="hello">Bună, ${esc(S.settings.teacher||'Profesor')}! 👋</div>
+  <div class="card"><div class="lbl">Materia și clasa</div><select id="sc" aria-label="Materia și clasa">${opts.join('')}</select>
+  <div class="lbl" style="margin-top:12px">Modulul · ${esc(S.settings.year||'2025-2026')}</div>${modChips(m)}</div>
+  ${segs('ctab',ctab,[['cat','Catalog'],['stat','Statistici clasă']])}${body}`;
+}
+
+function sheetHTML(){
+  const k=S.students.find(x=>x.id===open);if(!k)return '';
+  const m=curMod(),s=sel.subj,P=primar(k.classId);
+  const allG=S.grades.filter(x=>x.studentId===k.id&&x.subjectId===s);
+  const allA=S.absences.filter(x=>x.studentId===k.id&&x.subjectId===s);
+  const g=allG.filter(x=>x.module===m),a=allA.filter(x=>x.module===m);
+  const av=avg(g),pv=purt(k.id,m);
+  let body='';
+  if(tab==='note'){
+    const byMod=mods().filter(x=>allG.some(y=>y.module===x)).reverse();
+    const vals=P?CALIF:[10,9,8,7,6,5,4,3,2,1];
+    body=`<div class="lbl">Alege ${P?'calificativul':'nota'}</div><div class="pad ${P?'q':''}">${vals.map(n=>`<button data-g="${n}" class="${isLo(n)?'lo':''} ${pick===n?'act':''}">${n}</button>`).join('')}</div>
+    <div class="row"><input type="date" id="gd" value="${esc(gDate)}" style="flex:1" aria-label="Data notei"><button class="btn" id="addG" ${pick!=null?'':'disabled'}>Pune${pick!=null?' '+pick:' nota'}</button></div>
+    <div class="lbl" style="margin-top:18px">NOTELE EXISTENTE <span class="note">(apasă pe o notă ca s-o ștergi)</span></div>
+    ${byMod.length?byMod.map(x=>`<div class="mh">MODULUL ${x}</div><div class="gl" style="margin-bottom:22px">${allG.filter(y=>y.module===x).sort((p,q)=>p.date<q.date?-1:1).map(y=>`<button class="g ${isLo(y.value)?'lo':''}" data-dg="${esc(y.id)}" aria-label="Nota ${esc(y.value)} din ${esc(fd(y.date))}">${esc(y.value)}<small>${esc(fds(y.date))}</small></button>`).join('')}</div>`).join(''):'<div class="empty">Nicio notă încă.</div>'}`;
+  }else if(tab==='abs'){
+    const sorted=[...allA].sort((p,q)=>p.date<q.date?1:-1);
+    body=`<div class="lbl">Ziua absenței</div><div class="row"><input type="date" id="ad" value="${esc(aDate)}" style="flex:1" aria-label="Data absenței"><button class="btn" id="addA">Pune absență</button></div>
+    <div class="lbl" style="margin-top:18px">ABSENȚE</div>
+    ${sorted.length?sorted.map(y=>`<div class="ab"><span><b>${esc(fd(y.date))}</b> <span class="note">· M${esc(y.module)}</span></span><span class="st ${y.motivated?'m':''}">${y.motivated?'motivată':'nemotivată'}</span><span class="sp"><button data-mot="${esc(y.id)}">${y.motivated?'Anulează':'Motivează'}</button><button data-da="${esc(y.id)}" aria-label="Șterge">✕</button></span></div>`).join(''):'<div class="empty">Nicio absență. 🎉</div>'}`;
+  }else{
+    const cs=S.conduct.filter(x=>x.studentId===k.id).sort((p,q)=>tsOf(q)-tsOf(p));
+    body=`<div class="lbl">Nota la purtare · Modulul ${m} <span class="note">(o pune dirigintele, e pentru toate materiile)</span></div>
+    <div class="pad">${[10,9,8,7,6,5,4,3,2,1].map(n=>`<button data-pu="${n}" class="${n<5?'lo':''} ${pv===n?'act':''}">${n}</button>`).join('')}</div>
+    <div class="lbl" style="margin-top:14px">Observație nouă la ${esc(nm(S.subjects,s))}</div>
+    ${segs('ct',ctype,Object.entries(CTYPES).map(([k2,v])=>[k2,v.i+' '+v.t]))}
+    <textarea id="ctx" placeholder="ex. A ajutat un coleg la exercițiu" aria-label="Textul observației"></textarea>
+    <button class="btn" id="addCo" style="margin-top:8px;width:100%">Adaugă observația</button>
+    <div class="lbl" style="margin-top:18px">OBSERVAȚII</div>
+    ${cs.length?cs.map(y=>{const t=CTYPES[y.type]||CTYPES.lauda;return `<div class="fi"><span class="ic ${t.c}">${t.i}</span><span style="flex:1"><b>${esc(t.t)} · ${esc(nm(S.subjects,y.subjectId))}</b><span class="note">${esc(y.text||'')}</span><span class="note">${esc(fd(y.date))}</span></span><button class="sm" data-dc="${esc(y.id)}" aria-label="Șterge">✕</button></div>`}).join(''):'<div class="empty">Nicio observație încă.</div>'}`;
+  }
+  const stat2=P?`<b>${g.length?esc([...g].sort((p,q)=>tsOf(p)-tsOf(q)).pop().value):'–'}</b><span>ULTIMUL</span>`:`<b class="${av!=null&&av<5?'low':''}">${fa(av)}</b><span>MEDIA</span>`;
+  return `<div class="shead"><div><h2>${esc(k.name)}</h2><small>${esc(nm(S.subjects,s))} · ${esc(nm(S.classes,k.classId))} · Modulul ${m}</small></div><button class="x" id="cls" aria-label="Închide">✕</button></div>
+  <div class="sbody"><div class="stats"><div class="stat"><b>${g.length}</b><span>NOTE</span></div><div class="stat"><b>${a.filter(x=>x.motivated).length}/<span style="font-size:inherit;color:var(--coral)">${a.length}</span></b><span>ABSENȚE</span></div><div class="stat">${stat2}</div></div>
+  ${segs('tab',tab,[['note','Note'],['abs','Absențe'],['pur','Purtare']])}${body}</div>`;
+}
+function drawSheet(){const sh=$('#sheet');if(!open){sh.classList.remove('open');$('#shade').classList.remove('open');return}const st=sh.scrollTop,ktx=$('#ctx')?.value||'';sh.innerHTML=sheetHTML();if(ktx&&$('#ctx'))$('#ctx').value=ktx;sh.scrollTop=st;sh.classList.add('open');$('#shade').classList.add('open')}
+
+/* ---------- PARINTE ---------- */
+function parView(){
+  const kids=[...S.students].sort(byName);
+  if(!kids.length)return `<div class="card empty">Nu există elevi încă.</div>`;
+  if(ELEV()){if(!myKid()){logout();return ''}}else if(!kids.find(k=>k.id===sel.kid))sel.kid=kids[0].id;
+  const k=kids.find(x=>x.id===sel.kid),m=curMod(),P=primar(k.classId);
+  const G=S.grades.filter(x=>x.studentId===k.id),A=S.absences.filter(x=>x.studentId===k.id);
+  const subs=[...S.subjects].sort(byName);
+  const gm=G.filter(x=>x.module===m),am=A.filter(x=>x.module===m);
+  const gen=mean(subs.map(s=>avg(gm.filter(x=>x.subjectId===s.id))));
+  const pv=purt(k.id,m);
+  const head=`<div class="card">${ELEV()?`<div class="row" style="flex-wrap:nowrap"><span class="av">${esc(ini(k.name))}</span><span><b>${esc(k.name)}</b><span class="note" style="display:block">Clasa ${esc(nm(S.classes,k.classId))}</span></span></div>`:`<div class="lbl">Elevul</div><select id="kid" aria-label="Elevul">${kids.map(x=>`<option value="${esc(x.id)}" ${x.id===k.id?'selected':''}>${esc(x.name)} · ${esc(nm(S.classes,x.classId))}</option>`).join('')}</select>`}
+  ${k.parent?`<p class="note" style="margin:8px 0 0">Părinte: ${esc(k.parent)}</p>`:''}
+  ${ptab==='an'?'':`<div class="lbl" style="margin-top:12px">Modulul</div>${modChips(m)}`}</div>
+  ${segs('ptab',ptab,[['nou','Noutăți'],['note','Note'],['an','Situația'],['cmp','Comparație']])}`;
+  let body='';
+  if(ptab==='nou'){
+    const seen=seenMark[k.id]??+(ls.get('c_seen_'+k.id)||0);seenMark[k.id]=seen;ls.set('c_seen_'+k.id,String(Date.now()));
+    const items=[
+      ...G.map(x=>({ts:tsOf(x),ic:esc(x.value),c:isLo(x.value)?'lo':'',t:`${typeof x.value==='number'?'Nota':'Calificativ'} ${esc(x.value)} la ${esc(nm(S.subjects,x.subjectId))}`,d:fd(x.date)})),
+      ...A.map(x=>({ts:tsOf(x),ic:'A',c:x.motivated?'ok':'lo',t:`Absență ${x.motivated?'motivată':'nemotivată'} · ${esc(nm(S.subjects,x.subjectId))}`,d:fd(x.date)})),
+      ...S.conduct.filter(x=>x.studentId===k.id).map(x=>{const t=CTYPES[x.type]||CTYPES.lauda;return {ts:tsOf(x),ic:t.i,c:t.c,t:`${t.t} · ${esc(nm(S.subjects,x.subjectId))}`,d:esc(x.text||'')}}),
+      ...S.teme.filter(x=>x.classId===k.classId).map(x=>({ts:tsOf(x),ic:x.kind==='lib'?'📚':'✎',c:'',t:`${x.kind==='lib'?'Material nou':'Temă nouă'} la ${esc(nm(S.subjects,x.subjectId))}`,d:esc(x.text||'').slice(0,90)+(x.due?' · termen '+fds(x.due):'')})),
+      ...S.mesaje.filter(x=>x.classId===k.classId&&(!x.studentId||x.studentId===k.id)).map(x=>({ts:tsOf(x),ic:x.studentId?'✉':'📣',c:x.studentId?'':'au',t:`${x.studentId?'Mesaj':'Anunț'} de la ${esc(x.from||'?')}`,d:esc(x.text||'').slice(0,90)}))
+    ].sort((p,q)=>q.ts-p.ts).slice(0,30);
+    body=`<div class="stats"><div class="stat"><b class="${gen!=null&&gen<5?'low':''}">${P?gm.length:fa(gen)}</b><span>${P?'CALIFICATIVE':'MEDIA'}</span></div><div class="stat"><b>${am.filter(x=>x.motivated).length}/<span style="color:var(--coral);font-size:inherit">${am.length}</span></b><span>ABSENȚE</span></div><div class="stat"><b class="${pv!=null&&pv<7?'low':''}">${pv??'–'}</b><span>PURTARE</span></div></div>
+    <div class="card"><b>Ce e nou</b>${items.length?items.map(i=>`<div class="fi"><span class="ic ${i.c}">${i.ic}</span><span style="flex:1"><b>${i.t}${i.ts>seen&&seen?'<span class="new">NOU</span>':''}</b><span class="note">${i.d}</span></span><span class="note" style="flex:none">${esc(ago(i.ts))}</span></div>`).join(''):'<div class="empty">Nimic încă.</div>'}</div>`;
+  }else if(ptab==='note'){
+    body=`${subs.map(s=>{const g=gm.filter(x=>x.subjectId===s.id).sort((p,q)=>p.date<q.date?-1:1),a=am.filter(x=>x.subjectId===s.id),av=avg(g);
+      const cs=S.conduct.filter(x=>x.studentId===k.id&&x.subjectId===s.id&&x.module===m);
+      return `<div class="card"><div class="subj"><h3>${esc(s.name)}</h3><span class="med ${av!=null&&av<5?'low':''}" style="font-size:18px">${P?'':fa(av)}</span></div>
+      ${g.length?`<div class="gl" style="margin-bottom:22px">${g.map(y=>`<span class="g ${isLo(y.value)?'lo':''}" style="display:grid;place-items:center">${esc(y.value)}<small>${esc(fds(y.date))}</small></span>`).join('')}</div>`:'<p class="note">Nicio notă în modulul ăsta.</p>'}
+      ${a.length?`<p class="note" style="margin:0">Absențe: ${a.map(y=>esc(fds(y.date))+(y.motivated?' (m)':'')).join(', ')}</p>`:''}
+      ${cs.length?`<p class="note" style="margin:4px 0 0">${cs.map(y=>(CTYPES[y.type]||CTYPES.lauda).i+' '+esc(y.text||'')).join(' · ')}</p>`:''}</div>`}).join('')}
+      <div class="card"><div class="subj"><h3>Purtare</h3><span class="med ${pv!=null&&pv<7?'low':''}" style="font-size:18px">${pv??'–'}</span></div></div>`;
+  }else if(ptab==='an'){
+    const ms=mods();
+    const rowsH=subs.map(s=>{const per=ms.map(x=>avg(G.filter(y=>y.subjectId===s.id&&y.module===x)));const fin=mean(per);
+      return {s,per,fin}});
+    const pur=ms.map(x=>purt(k.id,x)),purF=mean(pur);
+    const genF=mean([...rowsH.map(r=>r.fin),purF]);
+    const absT=A.length,absM=A.filter(x=>x.motivated).length;
+    body=P?`<div class="card"><p class="note">La clasele primare se dau calificative, deci nu se calculează medii.</p>${subs.map(s=>`<div class="li"><span>${esc(s.name)}</span><span class="note" style="flex:none">${CALIF.map(c=>c+': '+G.filter(x=>x.subjectId===s.id&&x.value===c).length).join(' · ')}</span></div>`).join('')}</div>`
+    :`<div class="card"><b>Situația pe tot anul · ${esc(S.settings.year||'2025-2026')}</b><div class="tw" style="margin-top:8px"><table><thead><tr><th>Materia</th>${ms.map(x=>`<th>M${x}</th>`).join('')}<th>Anual</th></tr></thead><tbody>
+    ${rowsH.map(r=>`<tr><td>${esc(r.s.name)}</td>${r.per.map(v=>`<td class="${v!=null&&v<5?'low':''}">${v==null?'–':v.toFixed(2)}</td>`).join('')}<td class="fin ${r.fin!=null&&r.fin<5?'low':''}">${fa(r.fin)}</td></tr>`).join('')}
+    <tr><td>Purtare</td>${pur.map(v=>`<td>${v??'–'}</td>`).join('')}<td class="fin">${fa(purF)}</td></tr></tbody></table></div></div>
+    <div class="stats"><div class="stat"><b class="${genF!=null&&genF<5?'low':''}">${fa(genF)}</b><span>MEDIA ANUALĂ</span></div><div class="stat"><b>${absT}</b><span>ABSENȚE ÎN AN</span></div><div class="stat"><b class="${absT-absM?'low':''}">${absT-absM}</b><span>NEMOTIVATE</span></div></div>
+    <p class="note">Media anuală pe materie = media mediilor din module. Media generală include și purtarea.</p>`;
+  }else{
+    const mates=S.students.filter(x=>x.classId===k.classId);
+    body=P?'<div class="card empty">Comparația cu clasa merge doar cu note (nu la calificative).</div>':`<div class="card"><b>${esc(k.name.split(' ')[0])} față de media clasei · Modulul ${m}</b><p class="note" style="margin:2px 0 8px">Albastru = elevul, gri = media clasei ${esc(nm(S.classes,k.classId))}</p>
+    ${subs.map(s=>{const mine=avg(gm.filter(x=>x.subjectId===s.id));const cl=mean(mates.map(st=>avg(S.grades.filter(x=>x.studentId===st.id&&x.subjectId===s.id&&x.module===m))));
+      if(mine==null&&cl==null)return '';const diff=mine!=null&&cl!=null?mine-cl:null;
+      return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="subj"><b>${esc(s.name)}</b><span class="note">${fa(mine)} / ${fa(cl)} ${diff!=null?`<b style="color:${diff>=0?'var(--ok)':'var(--coral)'}">${diff>=0?'▲':'▼'} ${Math.abs(diff).toFixed(2)}</b>`:''}</span></div>
+      <div class="bar"><i style="width:${(mine||0)*10}%"></i></div><div class="bar cl"><i style="width:${(cl||0)*10}%"></i></div></div>`}).join('')}</div>`;
+  }
+  return head+body;
+}
+
+/* ---------- ORAR ---------- */
+function orarView(){
+  if(!S.classes.length)return `<div class="card empty">${ELEV()?'Nu e nimic aici încă.':'Adaugă întâi o clasă în Setări.'}</div>`;
+  const pk=clsPick();const doc=S.orar.find(x=>x.id===sel.ocls)||{};
+  const subs=[...S.subjects].sort(byName);const H=+(S.settings.hours||6);
+  const td=new Date().getDay();
+  const cell=(d,h)=>{const v=(doc['d'+d]||[])[h]||'';
+    return orEdit?`<td><select data-oc="${d}|${h}" aria-label="${ZILE[d]} ora ${h+1}"><option value="">—</option>${subs.map(s=>`<option value="${esc(s.id)}" ${s.id===v?'selected':''}>${esc(s.name)}</option>`).join('')}</select></td>`
+    :`<td>${v?esc(nm(S.subjects,v)):'<span class="note">—</span>'}</td>`};
+  return `<h2 class="t">Orarul clasei</h2>${pk}
+  <div class="card"><div class="tw"><table class="orar"><thead><tr><th>Ora</th>${ZILE.map((z,i)=>`<th class="${td===i+1?'today':''}">${ZS[i]}${td===i+1?' •':''}</th>`).join('')}</tr></thead>
+  <tbody>${Array.from({length:H},(_,h)=>`<tr><td class="h">${h+1}</td>${ZILE.map((z,d)=>cell(d,h)).join('')}</tr>`).join('')}</tbody></table></div>
+  ${ELEV()?'':`<div class="row" style="margin-top:12px"><button class="btn ${orEdit?'':'sec'}" id="orEd">${orEdit?'Gata':'Modifică orarul'}</button>${orEdit?`<button class="btn sec" id="orH">${H<8?'+ o oră':'− o oră'}</button>`:''}</div>
+  ${orEdit?'<p class="note">Alege materia în fiecare căsuță. Se salvează imediat.</p>':''}`}</div>`;
+}
+
+/* ---------- TEME ---------- */
+function temeView(){
+  if(!S.classes.length)return `<div class="card empty">Adaugă întâi o clasă în Setări.</div>`;
+  const pk=clsPick();const subs=[...S.subjects].sort(byName);
+  const kids=S.students.filter(x=>x.classId===sel.ocls);
+  const L=S.teme.filter(x=>x.classId===sel.ocls).sort((p,q)=>tsOf(q)-tsOf(p));
+  const tm=L.filter(x=>x.kind!=='lib'),lib=L.filter(x=>x.kind==='lib');
+  const me2=sel.kid&&kids.find(x=>x.id===sel.kid)?sel.kid:'';
+  const item=x=>{const late=x.due&&x.due<today();const done=x.done||{};const nd=Object.keys(done).filter(k=>done[k]).length;
+    return `<div class="hw"><div class="top"><span class="pill ${x.kind==='lib'?'lib':''}">${esc(nm(S.subjects,x.subjectId))}</span>${x.due?`<span class="pill ${late?'late':''}">termen ${esc(fds(x.due))}</span>`:''}<span class="note" style="margin-left:auto">${esc(ago(tsOf(x)))}</span></div>
+    ${x.text?`<p>${esc(x.text)}</p>`:''}${x.link&&/^https?:\/\//i.test(x.link)?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.link)}</a>`:''}
+    <div class="row" style="margin-top:6px">${x.kind==='lib'?'':`${me2?`<button class="sm ${done[me2]?'on':''}" data-hd="${esc(x.id)}">${done[me2]?'✓ Făcută':'Marchează făcută'}</button>`:''}<span class="note">${nd}/${kids.length} elevi au făcut-o</span>`}${PROF()?`<button class="sm" data-dh="${esc(x.id)}" style="margin-left:auto;color:var(--coral)" aria-label="Șterge">✕</button>`:''}</div></div>`};
+  return `<h2 class="t">Teme și materiale</h2>${pk}
+  ${ELEV()?'':`<div class="card"><b>Adaugă</b>
+  ${segs('hk',ls.get('c_hk')||'tema',[['tema','Temă'],['lib','Material (bibliotecă)']])}
+  <div style="display:grid;gap:8px"><select id="hs" aria-label="Materia">${subs.map(s=>`<option value="${esc(s.id)}" ${s.id===sel.subj?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+  <textarea id="ht" placeholder="${(ls.get('c_hk')||'tema')==='lib'?'ex. Capitolul 3 din manual, rezumat':'ex. Ex. 1-5 de la pagina 42'}" aria-label="Textul"></textarea>
+  <input type="url" id="hl" placeholder="Link (opțional), ex. https://…" aria-label="Link">
+  ${(ls.get('c_hk')||'tema')==='lib'?'':`<div class="lbl" style="margin:0">Termen</div><input type="date" id="hdd" value="" aria-label="Termen">`}
+  <button class="btn" id="addH">Adaugă</button></div></div>
+`}
+  ${!ELEV()&&kids.length?`<div class="card"><div class="lbl">Ești elevul (ca să bifezi temele făcute)</div><select id="hme" aria-label="Elevul"><option value="">— profesor / părinte —</option>${[...kids].sort(byName).map(k=>`<option value="${esc(k.id)}" ${k.id===me2?'selected':''}>${esc(k.name)}</option>`).join('')}</select></div>`:''}
+  <div class="card"><b>Teme</b>${tm.length?tm.map(item).join(''):'<div class="empty">Nicio temă. 🎉</div>'}</div>
+  <div class="card"><b>📚 Bibliotecă</b>${lib.length?lib.map(item).join(''):'<div class="empty">Niciun material încă.</div>'}</div>`;
+}
+
+/* ---------- MESAJE ---------- */
+function msgView(){
+  if(!S.classes.length)return `<div class="card empty">Adaugă întâi o clasă în Setări.</div>`;
+  const pk=clsPick();const kids=S.students.filter(x=>x.classId===sel.ocls).sort(byName);
+  const to=ELEV()?sel.kid:(ls.get('c_mto')||'');const toOk=!to||kids.some(k=>k.id===to)?to:'';
+  const L=S.mesaje.filter(x=>x.classId===sel.ocls&&(ELEV()?(!x.studentId||x.studentId===toOk):toOk?x.studentId===toOk:true)).sort((p,q)=>tsOf(p)-tsOf(q)).slice(-60);
+  return `<h2 class="t">Mesaje și anunțuri</h2>${pk}
+  <div class="card"><div class="lbl">Numele tău (apare la mesaje)</div><input type="text" id="mme" value="${esc(me)}" placeholder="ex. Prof. Ionescu sau Mama lui Andrei">
+  ${ELEV()?'':`<div class="lbl" style="margin-top:10px">Către / ce vezi</div><select id="mto" aria-label="Către"><option value="">📣 Toată clasa (anunț)</option>${kids.map(k=>`<option value="${esc(k.id)}" ${k.id===toOk?'selected':''}>✉ Despre ${esc(k.name)}${k.parent?' (părinte: '+esc(k.parent)+')':''}</option>`).join('')}</select>`}</div>
+  <div class="card">${L.length?L.map(x=>`<div class="msg ${!x.studentId?'ann':''} ${me&&x.from===me?'me':''}"><div class="who">${x.studentId?'':'📣 ANUNȚ · '}${esc(x.from||'?')}${!toOk&&x.studentId?' → despre '+esc(nm(S.students,x.studentId)):''} · ${esc(ago(tsOf(x)))}${PROF()&&me&&x.from===me?` <button class="sm" data-dm="${esc(x.id)}" style="min-height:28px;padding:0 8px;margin-left:4px" aria-label="Șterge">✕</button>`:''}</div><p>${esc(x.text)}</p></div>`).join(''):'<div class="empty">Niciun mesaj încă.</div>'}
+  <div style="display:grid;gap:8px;margin-top:10px"><textarea id="mtx" placeholder="${ELEV()?'Scrie un mesaj pentru profesor…':toOk?'Scrie un mesaj…':'Scrie un anunț pentru toată clasa…'}" aria-label="Mesaj"></textarea><button class="btn" id="sendM">Trimite</button></div></div>
+  <p class="note">Toți cei care au aplicația văd mesajele clasei. Nu sunt notificări pe telefon: deschide pagina ca să vezi ce e nou.</p>`;
+}
+
+/* ---------- SETARI ---------- */
+function contView(){
+  const k=myKid();if(!k)return '';
+  return `<h2 class="t">Cont</h2><div class="card"><div class="row" style="flex-wrap:nowrap"><span class="av">${esc(ini(k.name))}</span><span><b>${esc(k.name)}</b><span class="note" style="display:block">Clasa ${esc(nm(S.classes,k.classId))}</span></span></div>
+  <button class="btn sec" id="logout" style="width:100%;margin-top:12px">Ieși (alege alt elev)</button></div>${homeTip}`;
+}
+const homeTip=`<div class="card"><b>Pune aplicația pe ecranul telefonului</b><p class="note" style="margin:6px 0 0">Android (Chrome): apasă ⋮ sus în dreapta → <b>Adaugă pe ecranul de pornire</b> / <b>Instalează aplicația</b>.<br>iPhone (Safari): apasă butonul de share □↑ → <b>Adaugă pe ecranul principal</b>.</p></div>`;
+function setView(){
+  if(ELEV())return contView();
+  const cls=[...S.classes].sort(byName),subs=[...S.subjects].sort(byName);
+  const M=+S.settings.modules||5;
+  return `<h2 class="t">Setări</h2>
+  <div class="card"><div class="lbl">Numele profesorului</div><div class="row"><input type="text" id="tn" value="${esc(S.settings.teacher||'')}" placeholder="ex. Prof. Ionescu" style="flex:1"><button class="btn" id="saveT">Salvează</button></div>
+  <div class="lbl" style="margin-top:12px">Anul școlar</div><div class="row"><input type="text" id="yr" value="${esc(S.settings.year||'2025-2026')}" style="flex:1"><button class="btn sec" id="saveY">Salvează</button></div>
+  <div class="lbl" style="margin-top:12px">Câte module are anul</div><div class="chips">${[2,3,4,5].map(n=>`<button class="chip ${n===M?'act':''}" data-nm="${n}">${n}</button>`).join('')}</div>
+  <div class="lbl" style="margin-top:12px">Modulul de acum</div><div class="chips">${mods().map(x=>`<button class="chip ${x===String(S.settings.currentModule||1)?'act':''}" data-cm="${x}">Modulul ${x}</button>`).join('')}</div></div>
+  <div class="card"><b>Clase</b>${cls.map(c=>`<div class="li"><span>${esc(c.name)} <span class="note">· ${S.students.filter(k=>k.classId===c.id).length} elevi${c.primar?' · primar (calificative)':''}</span></span><button data-pr="${esc(c.id)}" style="color:var(--blue)">${c.primar?'Note 1-10':'Calificative'}</button><button data-rm="classes|${esc(c.id)}">Șterge</button></div>`).join('')}
+  <div class="row" style="margin-top:10px"><input type="text" id="nc" placeholder="ex. 10A" style="flex:1"><button class="btn" id="addC">Adaugă</button></div>
+  <label class="chk"><input type="checkbox" id="ncp"> Clasă primară (FB, B, S, I în loc de note)</label></div>
+  <div class="card"><b>Materii</b>${subs.map(c=>`<div class="li"><span>${esc(c.name)}</span><button data-rm="subjects|${esc(c.id)}">Șterge</button></div>`).join('')}
+  <div class="row" style="margin-top:10px"><input type="text" id="ns" placeholder="ex. Fizică" style="flex:1"><button class="btn" id="addS">Adaugă</button></div></div>
+  <div class="card"><b>Elevi</b>${[...S.students].sort(byName).map(k=>`<div class="li"><span>${esc(k.name)} <span class="note">· ${esc(nm(S.classes,k.classId))}${k.parent?' · părinte: '+esc(k.parent):''}</span></span><button data-rm="students|${esc(k.id)}">Șterge</button></div>`).join('')}
+  ${cls.length?`<div style="display:grid;gap:8px;margin-top:10px"><input type="text" id="nk" placeholder="Numele elevului"><input type="text" id="np" placeholder="Numele părintelui (opțional)"><select id="nkc" aria-label="Clasa">${cls.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn" id="addK">Adaugă elev</button></div>`:'<p class="note">Adaugă întâi o clasă.</p>'}</div>
+  <div class="card"><b>PIN profesor</b><p class="note" style="margin:4px 0 8px">Cu PIN-ul ăsta intri ca profesor pe orice telefon.</p><div class="row"><input type="password" inputmode="numeric" id="npin" placeholder="PIN nou (4-12 cifre)" autocomplete="off" style="flex:1"><button class="btn sec" id="chgPin">Schimbă</button></div>
+  <button class="btn del" id="logout" style="width:100%;margin-top:12px">Ieși din modul profesor</button></div>${homeTip}
+  <p class="note">Tot ce schimbi aici apare imediat pe toate telefoanele care au aplicația.</p>`;
+}
+
+let ready=false;
+function render(){
+  if(!ready)return;
+  const items=PROF()?[['prof','Profesor'],['par','Părinte / Elev'],['orar','Orar'],['teme','Teme'],['msg','Mesaje'],['set','Setări']]:[['par','Acasă'],['orar','Orar'],['teme','Teme'],['msg','Mesaje'],['set','Cont']];
+  if(!items.some(x=>x[0]===view))view=items[0][0];
+  $('#nav').style.display=mode?'':'none';$('#nav').innerHTML=items.map(([k,t])=>`<button data-v="${k}" class="${k===view?'act':''}">${t}</button>`).join('');
+  if(!mode){$('#main').innerHTML=startView();return}
+  const f={prof:profView,par:parView,orar:orarView,teme:temeView,msg:msgView,set:setView}[view]||profView;
+  const ae=document.activeElement,keep=ae&&ae.id&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT')?{id:ae.id,v:ae.value,s:ae.selectionStart}:null;
+  $('#main').innerHTML=f();
+  if(keep){const e=document.getElementById(keep.id);if(e&&e.type!=='date'&&e.type!=='checkbox'){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(_){}}}
+  if(open)drawSheet();
+}
+
+/* ---------- events ---------- */
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;open=null;orEdit=false;drawSheet();render();scrollTo(0,0)};
+$('#shade').onclick=()=>{open=null;drawSheet()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open=null;drawSheet()}});
+$('#main').addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='sc'){const [s,c]=t.value.split('|');sel.subj=s;sel.cls=c;ls.set('c_subj',s);ls.set('c_cls',c);render()}
+  if(t.id==='kid'){sel.kid=t.value;ls.set('c_kid',sel.kid);render()}
+  if(t.id==='hme'){sel.kid=t.value||sel.kid;if(t.value)ls.set('c_kid',t.value);else sel.kid='';render()}
+  if(t.id==='ocls'){sel.ocls=t.value;ls.set('c_ocls',t.value);render()}
+  if(t.id==='mto'){ls.set('c_mto',t.value);render()}
+  if(t.id==='mme'){me=t.value.trim();ls.set('c_me',me);render()}
+  if(t.dataset.oc){const [d,h]=t.dataset.oc.split('|').map(Number);const doc=S.orar.find(x=>x.id===sel.ocls)||{};const {id,...rest}=doc;
+    const arr=[...(rest['d'+d]||[])];while(arr.length<=h)arr.push('');arr[h]=t.value;put('orar',sel.ocls,{...rest,['d'+d]:arr})}
+});
+$('#main').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.go){view=d.go;render();return}
+  if(d.login){mode='elev';sel.kid=d.login;ls.set('c_mode','elev');ls.set('c_kid',d.login);view='par';ptab='nou';render();scrollTo(0,0);return}
+  if(t.id==='pinShow'){pinBox=true;render();rpc('has_pin',{}).then(x=>{hasPin=!!x;render();$('#pinI')?.focus()}).catch(()=>toast('Nu e conexiune'));return}
+  if(t.id==='pinGo'){const p=($('#pinI')?.value||'').trim();if(!/^[0-9]{4,12}$/.test(p))return toast('PIN-ul are 4-12 cifre');
+    rpc(hasPin===false?'admin_init_pin':'admin_check',hasPin===false?{n:p}:{p}).then(r=>{
+      if(r==='ok'){mode='prof';pin=p;ls.set('c_mode','prof');ls.set('c_pin',p);pinBox=false;view='prof';render();scrollTo(0,0);toast('Bun venit!')}
+      else if(r==='exista'){hasPin=true;render();toast('PIN-ul e deja setat. Scrie-l.')}
+      else toast(r==='blocat'?'Prea multe încercări. Mai așteaptă 15 minute.':'PIN greșit')}).catch(()=>toast('Nu e conexiune'));return}
+  if(t.id==='logout'){ask(PROF()?'Ieși din modul profesor?':'Ieși și alegi alt elev?',logout);return}
+  if(t.id==='chgPin'){const n=($('#npin')?.value||'').trim();if(!/^[0-9]{4,12}$/.test(n))return toast('PIN-ul are 4-12 cifre');
+    rpc('admin_set_pin',{p:pin,n}).then(r=>{if(r==='ok'){pin=n;ls.set('c_pin',n);$('#npin').value='';toast('PIN schimbat ✓')}else bad(r,'Nu s-a schimbat.')}).catch(()=>toast('Nu e conexiune'));return}
+  if(d.mod){sel.mod=d.mod;ls.set('c_mod',d.mod);render();return}
+  if(d.ctab){ctab=d.ctab;render();return}
+  if(d.ptab){ptab=d.ptab;render();return}
+  if(d.hk){ls.set('c_hk',d.hk);render();return}
+  if(d.kid){open=d.kid;tab='note';pick=null;gDate=today();aDate=today();drawSheet();return}
+  if(d.cm){put('settings','main',{...S.settings,currentModule:+d.cm});sel.mod='';return}
+  if(d.nm){const n=+d.nm;const cm=Math.min(+(S.settings.currentModule||1),n);put('settings','main',{...S.settings,modules:n,currentModule:cm});sel.mod='';return}
+  if(d.pr){const c=S.classes.find(x=>x.id===d.pr);if(c){const {id,...rest}=c;put('classes',id,{...rest,primar:!c.primar})}return}
+  if(d.rm){const [col,id]=d.rm.split('|');const name=nm(S[col],id);
+    ask(`Ștergi „${name}”?`+(col==='students'?' Se șterg și notele lui.':''),async()=>{
+      if(col==='students'){for(const g of S.grades.filter(x=>x.studentId===id))await del('grades',g.id);for(const a of S.absences.filter(x=>x.studentId===id))await del('absences',a.id);for(const a of S.conduct.filter(x=>x.studentId===id))await del('conduct',a.id)}
+      await del(col,id);toast('Șters')});return}
+  if(d.hd&&ELEV()){const h=S.teme.find(x=>x.id===d.hd);if(h)elevTema(h.id,sel.kid,!(h.done||{})[sel.kid]);return}
+  if(d.hd){const h=S.teme.find(x=>x.id===d.hd);if(h&&sel.kid){const {id,...rest}=h;const done={...(rest.done||{})};done[sel.kid]=!done[sel.kid];put('teme',id,{...rest,done})}return}
+  if(d.dh){ask('Ștergi tema / materialul?',()=>{del('teme',d.dh);toast('Șters')});return}
+  if(d.dm){ask('Ștergi mesajul?',()=>del('mesaje',d.dm));return}
+  const v=id=>($(id)?.value||'').trim();
+  if(t.id==='saveT'){put('settings','main',{...S.settings,teacher:v('#tn')});toast('Salvat');return}
+  if(t.id==='saveY'){put('settings','main',{...S.settings,year:v('#yr')});toast('Salvat');return}
+  if(t.id==='addC'&&v('#nc')){put('classes',uid(),{name:v('#nc'),primar:!!$('#ncp')?.checked});return}
+  if(t.id==='addS'&&v('#ns')){put('subjects',uid(),{name:v('#ns')});return}
+  if(t.id==='addK'&&v('#nk')){put('students',uid(),{name:v('#nk'),parent:v('#np'),classId:v('#nkc')});toast('Elev adăugat');return}
+  if(t.id==='orEd'){orEdit=!orEdit;render();return}
+  if(t.id==='orH'){const H=+(S.settings.hours||6);put('settings','main',{...S.settings,hours:H<8?H+1:6});return}
+  if(t.id==='addH'){const txt=v('#ht'),lk=v('#hl');if(!txt&&!lk)return toast('Scrie ceva întâi');
+    if(lk&&!/^https?:\/\//i.test(lk))return toast('Linkul trebuie să înceapă cu https://');
+    const kind=ls.get('c_hk')||'tema';put('teme',uid(),{classId:sel.ocls,subjectId:v('#hs'),kind,text:txt,link:lk,due:kind==='lib'?'':v('#hdd'),ts:Date.now(),done:{}});toast(kind==='lib'?'Material adăugat':'Temă adăugată');return}
+  if(t.id==='sendM'){const txt=v('#mtx');if(!txt)return;me=v('#mme')||me;if(!me)return toast('Scrie-ți întâi numele');ls.set('c_me',me);
+    if(ELEV()){const k=myKid();if(k)elevMsg(uid(),{classId:k.classId,studentId:k.id,from:me,text:txt,ts:Date.now()});$('#mtx').value='';return}
+    const to=ls.get('c_mto')||'';put('mesaje',uid(),{classId:sel.ocls,studentId:S.students.some(k=>k.id===to&&k.classId===sel.ocls)?to:'',from:me,text:txt,ts:Date.now()});$('#mtx').value='';return}
+});
+$('#sheet').addEventListener('change',e=>{if(e.target.id==='gd')gDate=e.target.value;if(e.target.id==='ad')aDate=e.target.value});
+$('#sheet').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(t.id==='cls'){open=null;drawSheet();return}
+  if(d.tab){tab=d.tab;drawSheet();return}
+  if(d.ct){ctype=d.ct;const keepTx=$('#ctx')?.value||'';drawSheet();if($('#ctx'))$('#ctx').value=keepTx;return}
+  if(d.g){pick=isNaN(+d.g)?d.g:+d.g;drawSheet();return}
+  if(t.id==='addG'&&pick!=null){const dt=$('#gd').value||today();put('grades',uid(),{studentId:open,subjectId:sel.subj,value:pick,date:dt,module:curMod(),ts:Date.now()});toast(pick+' pus ✓');pick=null;drawSheet();return}
+  if(d.dg){const g=S.grades.find(x=>x.id===d.dg);if(g)ask(`Ștergi nota ${g.value} din ${fd(g.date)}?`,()=>{del('grades',g.id);toast('Notă ștearsă')});return}
+  if(t.id==='addA'){const dt=$('#ad').value||today();put('absences',uid(),{studentId:open,subjectId:sel.subj,date:dt,module:curMod(),motivated:false,ts:Date.now()});toast('Absență pusă');return}
+  if(d.mot){const a=S.absences.find(x=>x.id===d.mot);if(a){const {id,...rest}=a;put('absences',id,{...rest,motivated:!a.motivated})}return}
+  if(d.da){ask('Ștergi absența?',()=>del('absences',d.da));return}
+  if(d.pu){const m=curMod();put('purtare',open+'_'+m,{studentId:open,module:m,value:+d.pu,ts:Date.now()});toast('Purtare '+d.pu+' ✓');return}
+  if(t.id==='addCo'){const txt=($('#ctx')?.value||'').trim();if(!txt)return toast('Scrie observația');$('#ctx').value='';put('conduct',uid(),{studentId:open,subjectId:sel.subj,type:ctype,text:txt,date:today(),module:curMod(),ts:Date.now()});toast('Observație adăugată');return}
+  if(d.dc){ask('Ștergi observația?',()=>del('conduct',d.dc));return}
+});
+
+/* ---------- data ---------- */
+function setSync(on,t){$('#dot').classList.toggle('on',on);$('#syncT').textContent=t}
+const timer=setTimeout(()=>{if(!ready){setSync(false,'fără conexiune');$('#main').innerHTML='<div class="card empty">Nu se poate încărca catalogul. Verifică internetul și deschide din nou aplicația.</div>'}},12000);
+let loading=null;
+async function loadAll(){
+  const all=[];for(let from=0;;from+=1000){const {data,error}=await db.from('docs').select('col,id,data').range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
+  Object.values(D).forEach(m=>m.clear());all.forEach(r=>{if(D[r.col])D[r.col].set(r.id,r.data)});Object.keys(D).forEach(sync);
+  if(!ready){ready=true;clearTimeout(timer);$('#main').innerHTML=''}setSync(true,'sincronizat');render();
+}
+const reload=()=>{if(!loading)loading=loadAll().catch(()=>setSync(false,'fără conexiune')).finally(()=>loading=null);return loading};
+(()=>{
+  const C=window.CARNETEL||{};
+  if(!window.supabase||!C.url||!C.key){clearTimeout(timer);setSync(false,'fără conexiune');$('#main').innerHTML='<div class="card empty">Aplicația nu e configurată încă.</div>';return}
+  db=window.supabase.createClient(C.url,C.key,{auth:{persistSession:false,autoRefreshToken:false}});
+  db.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
+    if(p.eventType==='DELETE'){const o=p.old||{};if(o.col)setDoc(o.col,o.id,null)}else if(p.new&&p.new.col)setDoc(p.new.col,p.new.id,p.new.data);
+    if(ready)render();
+  }).subscribe(st=>{if(st==='SUBSCRIBED')reload();else if(st!=='CLOSED')setSync(false,'se reconectează…')});
+  reload();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reload()});
+})();
+}
+</script>
+</body>
+</html>
