@@ -98,6 +98,9 @@ textarea{min-height:80px;resize:vertical}
 .subj h3{margin:0;font-size:18px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:12px;font-weight:600;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
+.pvbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:10px;background:var(--coral);color:#fff;padding:8px 8px 8px 14px;border-radius:14px;box-shadow:0 6px 20px #0004;font-weight:700;font-size:13px;width:max-content;max-width:94vw}
+.pvbar button{border:0;background:#fff;color:var(--coral);font-weight:800;border-radius:10px;padding:8px 12px;min-height:38px;white-space:nowrap}
+body.pv .pvbar{display:flex}body.pv .toast{bottom:84px}body.pv main{padding-bottom:130px}
 .dlg{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:#0009;padding:20px}
 .dlg.open{display:grid}
 .dlg .card{max-width:360px;width:100%}
@@ -161,6 +164,7 @@ td.fin{font-weight:800}
 <main id="main"><div class="empty">Se încarcă catalogul…</div></main>
 <div class="shade" id="shade"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="pvbar" id="pvbar"><span id="pvT">👁 Previzualizare elev</span><button id="pvBack">Înapoi la profesor</button></div>
 <div class="dlg" id="dlg"><div class="card"><p id="dlgT" style="margin-top:0;font-weight:600"></p><div class="row" style="justify-content:flex-end"><button class="btn sec" id="dlgNo">Nu</button><button class="btn" id="dlgYes" style="background:var(--coral)">Da, șterge</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script>
@@ -194,6 +198,7 @@ const ELEV=()=>mode==='elev',PROF=()=>mode==='prof';
 let db=null,view=mode==='prof'?'prof':'par',sel={subj:ls.get('c_subj')||'',cls:ls.get('c_cls')||'',mod:ls.get('c_mod')||'',kid:ls.get('c_kid')||'',ocls:ls.get('c_ocls')||''};
 let open=null,tab='note',pick=null,gDate=today(),aDate=today(),ptab='nou',ctab='cat',orEdit=false,ctype='lauda';
 let me=ls.get('c_me')||'';
+let prev=null;/* vezi ca elev: doar în memorie, PIN-ul rămâne */
 const lastSeen=+(ls.get('c_seen_'+sel.kid)||0);let seenMark={};
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
@@ -228,11 +233,13 @@ async function del(col,id){
   if(!db||!PROF())return;const old=D[col].get(id);setDoc(col,id,null);render();
   let r;try{r=await rpc('admin_del',{p:pin,c:col,i:id})}catch(e){r='err'}
   if(r!=='ok'){if(old!==undefined)setDoc(col,id,old);render();bad(r,'Nu s-a șters. Încearcă din nou.')}}
-async function elevTema(tid,kid,v){const h=D.teme.get(tid);if(!h)return;setDoc('teme',tid,{...h,done:{...(h.done||{}),[kid]:v}});render();
+async function elevTema(tid,kid,v){if(prev)return toast('E doar previzualizare, nu se salvează');const h=D.teme.get(tid);if(!h)return;setDoc('teme',tid,{...h,done:{...(h.done||{}),[kid]:v}});render();
   let r;try{r=await rpc('elev_tema',{t:tid,k:kid,v})}catch(e){r='err'}if(r!=='ok'){setDoc('teme',tid,h);render();toast('Nu s-a salvat.')}}
-async function elevMsg(id,data){setDoc('mesaje',id,data);render();
+async function elevMsg(id,data){if(prev)return toast('E doar previzualizare, nu se trimite');setDoc('mesaje',id,data);render();
   let r;try{r=await rpc('elev_msg',{i:id,d:data})}catch(e){r='err'}if(r!=='ok'){setDoc('mesaje',id,null);render();toast('Nu s-a trimis. Încearcă din nou.')}}
-function logout(){mode='';pin='';ls.set('c_mode','');ls.set('c_pin','');pinBox=false;open=null;drawSheet();render();scrollTo(0,0)}
+function pvOn(kid){if(!PROF()||!S.students.some(k=>k.id===kid))return;prev={view,kid:sel.kid,ocls:sel.ocls,ptab};mode='elev';sel.kid=kid;view='par';ptab='nou';open=null;drawSheet();render();scrollTo(0,0)}
+function pvOff(){if(!prev)return;mode='prof';sel.kid=prev.kid;sel.ocls=prev.ocls;ptab=prev.ptab;view=prev.view;prev=null;open=null;drawSheet();render();scrollTo(0,0)}
+function logout(){if(prev)return pvOff();mode='';pin='';ls.set('c_mode','');ls.set('c_pin','');pinBox=false;open=null;drawSheet();render();scrollTo(0,0)}
 const myKid=()=>S.students.find(x=>x.id===sel.kid);
 
 /* ---------- START ---------- */
@@ -332,7 +339,7 @@ function parView(){
   const gm=G.filter(x=>x.module===m),am=A.filter(x=>x.module===m);
   const gen=mean(subs.map(s=>avg(gm.filter(x=>x.subjectId===s.id))));
   const pv=purt(k.id,m);
-  const head=`<div class="card">${ELEV()?`<div class="row" style="flex-wrap:nowrap"><span class="av">${esc(ini(k.name))}</span><span><b>${esc(k.name)}</b><span class="note" style="display:block">Clasa ${esc(nm(S.classes,k.classId))}</span></span></div>`:`<div class="lbl">Elevul</div><select id="kid" aria-label="Elevul">${kids.map(x=>`<option value="${esc(x.id)}" ${x.id===k.id?'selected':''}>${esc(x.name)} · ${esc(nm(S.classes,x.classId))}</option>`).join('')}</select>`}
+  const head=`<div class="card">${ELEV()?`<div class="row" style="flex-wrap:nowrap"><span class="av">${esc(ini(k.name))}</span><span><b>${esc(k.name)}</b><span class="note" style="display:block">Clasa ${esc(nm(S.classes,k.classId))}</span></span></div>`:`<div class="lbl">Elevul</div><select id="kid" aria-label="Elevul">${kids.map(x=>`<option value="${esc(x.id)}" ${x.id===k.id?'selected':''}>${esc(x.name)} · ${esc(nm(S.classes,x.classId))}</option>`).join('')}</select><button class="sm" data-pv="${esc(k.id)}" style="margin-top:8px">👁 Vezi exact ca elevul</button>`}
   ${k.parent?`<p class="note" style="margin:8px 0 0">Părinte: ${esc(k.parent)}</p>`:''}
   ${ptab==='an'?'':`<div class="lbl" style="margin-top:12px">Modulul</div>${modChips(m)}`}</div>
   ${segs('ptab',ptab,[['nou','Noutăți'],['note','Note'],['an','Situația'],['cmp','Comparație']])}`;
@@ -440,7 +447,7 @@ function msgView(){
 function contView(){
   const k=myKid();if(!k)return '';
   return `<h2 class="t">Cont</h2><div class="card"><div class="row" style="flex-wrap:nowrap"><span class="av">${esc(ini(k.name))}</span><span><b>${esc(k.name)}</b><span class="note" style="display:block">Clasa ${esc(nm(S.classes,k.classId))}</span></span></div>
-  <button class="btn sec" id="logout" style="width:100%;margin-top:12px">Ieși (alege alt elev)</button></div>${homeTip}`;
+  ${prev?'<button class="btn" id="pvOff" style="width:100%;margin-top:12px">Înapoi la profesor</button>':'<button class="btn sec" id="logout" style="width:100%;margin-top:12px">Ieși (alege alt elev)</button>'}</div>${homeTip}`;
 }
 const homeTip=`<div class="card"><b>Pune aplicația pe ecranul telefonului</b><p class="note" style="margin:6px 0 0">Android (Chrome): apasă ⋮ sus în dreapta → <b>Adaugă pe ecranul de pornire</b> / <b>Instalează aplicația</b>.<br>iPhone (Safari): apasă butonul de share □↑ → <b>Adaugă pe ecranul principal</b>.</p></div>`;
 function setView(){
@@ -459,6 +466,7 @@ function setView(){
   <div class="row" style="margin-top:10px"><input type="text" id="ns" placeholder="ex. Fizică" style="flex:1"><button class="btn" id="addS">Adaugă</button></div></div>
   <div class="card"><b>Elevi</b>${[...S.students].sort(byName).map(k=>`<div class="li"><span>${esc(k.name)} <span class="note">· ${esc(nm(S.classes,k.classId))}${k.parent?' · părinte: '+esc(k.parent):''}</span></span><button data-rm="students|${esc(k.id)}">Șterge</button></div>`).join('')}
   ${cls.length?`<div style="display:grid;gap:8px;margin-top:10px"><input type="text" id="nk" placeholder="Numele elevului"><input type="text" id="np" placeholder="Numele părintelui (opțional)"><select id="nkc" aria-label="Clasa">${cls.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn" id="addK">Adaugă elev</button></div>`:'<p class="note">Adaugă întâi o clasă.</p>'}</div>
+  ${S.students.length?`<div class="card"><b>👁 Vezi ca elev</b><p class="note" style="margin:4px 0 8px">Vezi exact ce apare pe telefonul elevului. Nu se salvează nimic și te întorci la profesor fără PIN.</p><div class="row"><select id="pvk" aria-label="Elevul" style="flex:1">${[...S.students].sort(byName).map(k=>`<option value="${esc(k.id)}" ${k.id===sel.kid?'selected':''}>${esc(k.name)} · ${esc(nm(S.classes,k.classId))}</option>`).join('')}</select><button class="btn sec" id="pvGo">Vezi</button></div></div>`:''}
   <div class="card"><b>PIN profesor</b><p class="note" style="margin:4px 0 8px">Cu PIN-ul ăsta intri ca profesor pe orice telefon.</p><div class="row"><input type="password" inputmode="numeric" id="npin" placeholder="PIN nou (4-12 cifre)" autocomplete="off" style="flex:1"><button class="btn sec" id="chgPin">Schimbă</button></div>
   <button class="btn del" id="logout" style="width:100%;margin-top:12px">Ieși din modul profesor</button></div>${homeTip}
   <p class="note">Tot ce schimbi aici apare imediat pe toate telefoanele care au aplicația.</p>`;
@@ -467,6 +475,7 @@ function setView(){
 let ready=false;
 function render(){
   if(!ready)return;
+  document.body.classList.toggle('pv',!!prev);if(prev){const k=myKid();$('#pvT').textContent='👁 Așa vede '+(k?k.name.split(' ')[0]:'elevul')}
   const items=PROF()?[['prof','Profesor'],['par','Părinte / Elev'],['orar','Orar'],['teme','Teme'],['msg','Mesaje'],['set','Setări']]:[['par','Acasă'],['orar','Orar'],['teme','Teme'],['msg','Mesaje'],['set','Cont']];
   if(!items.some(x=>x[0]===view))view=items[0][0];
   $('#nav').style.display=mode?'':'none';$('#nav').innerHTML=items.map(([k,t])=>`<button data-v="${k}" class="${k===view?'act':''}">${t}</button>`).join('');
@@ -480,6 +489,7 @@ function render(){
 
 /* ---------- events ---------- */
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;open=null;orEdit=false;drawSheet();render();scrollTo(0,0)};
+$('#pvBack').onclick=pvOff;
 $('#shade').onclick=()=>{open=null;drawSheet()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open=null;drawSheet()}});
 $('#main').addEventListener('change',e=>{
@@ -503,6 +513,9 @@ $('#main').addEventListener('click',e=>{
       if(r==='ok'){mode='prof';pin=p;ls.set('c_mode','prof');ls.set('c_pin',p);pinBox=false;view='prof';render();scrollTo(0,0);toast('Bun venit!')}
       else if(r==='exista'){hasPin=true;render();toast('PIN-ul e deja setat. Scrie-l.')}
       else toast(r==='blocat'?'Prea multe încercări. Mai așteaptă 15 minute.':'PIN greșit')}).catch(()=>toast('Nu e conexiune'));return}
+  if(d.pv){pvOn(d.pv);return}
+  if(t.id==='pvGo'){pvOn($('#pvk')?.value);return}
+  if(t.id==='pvOff'){pvOff();return}
   if(t.id==='logout'){ask(PROF()?'Ieși din modul profesor?':'Ieși și alegi alt elev?',logout);return}
   if(t.id==='chgPin'){const n=($('#npin')?.value||'').trim();if(!/^[0-9]{4,12}$/.test(n))return toast('PIN-ul are 4-12 cifre');
     rpc('admin_set_pin',{p:pin,n}).then(r=>{if(r==='ok'){pin=n;ls.set('c_pin',n);$('#npin').value='';toast('PIN schimbat ✓')}else bad(r,'Nu s-a schimbat.')}).catch(()=>toast('Nu e conexiune'));return}
