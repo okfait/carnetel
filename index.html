@@ -98,6 +98,18 @@ textarea{min-height:80px;resize:vertical}
 .g{border:0;width:48px;height:48px;border-radius:50%;background:var(--blue2);color:var(--blue);font-weight:800;font-size:18px;position:relative}
 .g.lo{background:light-dark(#ffeedd,#3a2612);color:var(--coral)}
 .g small{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mut);white-space:nowrap;font-weight:600}
+.zc{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.zc span{font-size:11px;font-weight:700;color:var(--mut);padding:4px 0}
+.zc button{aspect-ratio:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;font-weight:700;font-size:15px;padding:0;position:relative}
+.zc button:disabled{opacity:.3;cursor:default}
+.zc button.act{background:var(--coral);border-color:var(--coral);color:#fff}
+.zc button.td{border-color:var(--blue);border-width:2px}
+.zc button i{position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--coral)}
+.zc button.act i{background:#fff}
+.zh{display:flex;align-items:center;justify-content:space-between;margin:6px 0}
+.zh button{min-width:44px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-weight:800}
+.li .sbtn,.sbtn{flex:1;border:0;background:none;padding:0;font-weight:700;color:var(--blue);text-align:left;min-height:40px}
+:root[data-theme=dark] .li .sbtn{color:#ff9a9e}
 .ab{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .ab .st{font-size:12px;font-weight:700;border-radius:7px;padding:2px 8px;background:light-dark(#ffeedd,#3a2612);color:var(--coral)}
 .ab .st.m{background:light-dark(#dff5ea,#12301f);color:var(--ok)}
@@ -208,7 +220,7 @@ const loaded=new Set();
 let mode=ls.get('c_mode')||'',pin=ls.get('c_pin')||'',pinBox=false,hasPin=null;
 const ELEV=()=>mode==='elev',PROF=()=>mode==='prof';
 let db=null,view=mode==='prof'?'prof':'par',sel={subj:ls.get('c_subj')||'',cls:ls.get('c_cls')||'',mod:ls.get('c_mod')||'',kid:ls.get('c_kid')||'',ocls:ls.get('c_ocls')||''};
-let open=null,tab='note',pick=null,gDate=today(),aDate=today(),ptab='nou',ctab='cat',orEdit=false,ctype='lauda';
+let open=null,tab='note',pick=null,gDate=today(),aDate=today(),ptab='nou',ctab='cat',orEdit=false,ctype='lauda',zSel=new Set(),zMon=today().slice(0,7);
 let me=ls.get('c_me')||'';
 let prev=null;/* vezi ca elev: doar în memorie, PIN-ul rămâne */
 const lastSeen=+(ls.get('c_seen_'+sel.kid)||0);let seenMark={};
@@ -302,6 +314,19 @@ function profView(){
   ${segs('ctab',ctab,[['cat','Catalog'],['stat','Statistici clasă']])}${body}`;
 }
 
+const zHours=(k,ds)=>{const wd=new Date(ds+'T12:00:00').getDay();if(wd<1||wd>5)return [];const o=S.orar.find(x=>x.id===k.classId)||{};return (o['d'+(wd-1)]||[]).filter(x=>x&&S.subjects.some(s=>s.id===x))};
+function zCal(k){
+  const [y,mo]=zMon.split('-').map(Number),first=new Date(y,mo-1,1),n=new Date(y,mo,0).getDate(),off=(first.getDay()+6)%7,LN=['Ianuarie','Februarie','Martie','Aprilie','Mai','Iunie','Iulie','August','Septembrie','Octombrie','Noiembrie','Decembrie'];
+  let c=['L','M','M','J','V','S','D'].map(x=>`<span>${x}</span>`).join('')+'<span></span>'.repeat(off);
+  for(let d=1;d<=n;d++){const ds=y+'-'+pad2(mo)+'-'+pad2(d),wd=new Date(y,mo-1,d).getDay(),we=wd===0||wd===6,has=S.absences.some(a=>a.studentId===k.id&&a.date===ds);
+    c+=`<button data-zd="${ds}" class="${zSel.has(ds)?'act':''} ${ds===today()?'td':''}" ${we?'disabled':''} aria-label="${d} ${LN[mo-1]}">${d}${has?'<i></i>':''}</button>`}
+  const nh=[...zSel].reduce((t,ds)=>t+zHours(k,ds).length,0);
+  return `<div class="lbl" style="margin-top:18px">ABSENT TOATĂ ZIUA <span class="note">(toate orele din orar, la toate materiile)</span></div>
+  <div class="zh"><button data-zm="-1" aria-label="Luna trecută">‹</button><b>${LN[mo-1]} ${y}</b><button data-zm="1" aria-label="Luna următoare">›</button></div>
+  <div class="zc">${c}</div>
+  <p class="note" style="margin:8px 0">Apasă pe zilele în care a lipsit. Punctul portocaliu = are deja absențe în ziua aia.</p>
+  <button class="btn" id="zGo" style="width:100%;background:var(--coral)" ${zSel.size?'':'disabled'}>${zSel.size?`Pune absențe pe ${zSel.size} ${zSel.size===1?'zi':'zile'} (${nh} ore)`:'Alege zilele din calendar'}</button>`;
+}
 function sheetHTML(){
   const k=S.students.find(x=>x.id===open);if(!k)return '';
   const m=curMod(),s=sel.subj,P=primar(k.classId);
@@ -320,7 +345,8 @@ function sheetHTML(){
   }else if(tab==='abs'){
     const sorted=[...allA].sort((p,q)=>p.date<q.date?1:-1);
     body=`<div class="lbl">Ziua absenței</div><div class="row"><input type="date" id="ad" value="${esc(aDate)}" style="flex:1" aria-label="Data absenței"><button class="btn" id="addA">Pune absență</button></div>
-    <div class="lbl" style="margin-top:18px">ABSENȚE</div>
+    ${zCal(k)}
+    <div class="lbl" style="margin-top:18px">ABSENȚE LA ${esc(nm(S.subjects,s)).toUpperCase()}</div>
     ${sorted.length?sorted.map(y=>`<div class="ab"><span><b>${esc(fd(y.date))}</b> <span class="note">· M${esc(y.module)}</span></span><span class="st ${y.motivated?'m':''}">${y.motivated?'motivată':'nemotivată'}</span><span class="sp"><button data-mot="${esc(y.id)}">${y.motivated?'Anulează':'Motivează'}</button><button data-da="${esc(y.id)}" aria-label="Șterge">✕</button></span></div>`).join(''):'<div class="empty">Nicio absență. 🎉</div>'}`;
   }else{
     const cs=S.conduct.filter(x=>x.studentId===k.id).sort((p,q)=>tsOf(q)-tsOf(p));
@@ -467,7 +493,7 @@ function setView(){
   const M=+S.settings.modules||5;
   return `<h2 class="t">Setări</h2>
   <div class="card"><b>Profesorul</b><div style="display:grid;gap:8px;margin-top:8px"><input type="text" id="tn" value="${esc(S.settings.teacher||'')}" placeholder="Numele tău, ex. Prof. Ionescu" aria-label="Numele profesorului"><input type="text" id="ns" placeholder="${subs.length?'Mai adaugi o materie? ex. Fizică':'Materia pe care o predai, ex. Matematică'}" aria-label="Materia"><button class="btn" id="saveT">Salvează</button></div>
-  ${subs.length?`<div class="lbl" style="margin-top:12px">Materiile tale</div>${subs.map(c=>`<div class="li"><span>${esc(c.name)}</span><button data-rm="subjects|${esc(c.id)}">Șterge</button></div>`).join('')}`:''}</div>
+  ${subs.length?`<div class="lbl" style="margin-top:12px">Materiile tale <span class="note">(apasă pe una ca să pui note și absențe)</span></div>${subs.map(c=>`<div class="li"><button class="sbtn" data-os="${esc(c.id)}">${esc(c.name)} ›</button><button data-rm="subjects|${esc(c.id)}">Șterge</button></div>`).join('')}`:''}</div>
   <div class="card"><div class="lbl">Anul școlar</div><div class="row"><input type="text" id="yr" value="${esc(S.settings.year||'2025-2026')}" style="flex:1"><button class="btn sec" id="saveY">Salvează</button></div>
   <div class="lbl" style="margin-top:12px">Câte module are anul</div><div class="chips">${[2,3,4,5].map(n=>`<button class="chip ${n===M?'act':''}" data-nm="${n}">${n}</button>`).join('')}</div>
   <div class="lbl" style="margin-top:12px">Modulul de acum</div><div class="chips">${mods().map(x=>`<button class="chip ${x===String(S.settings.currentModule||1)?'act':''}" data-cm="${x}">Modulul ${x}</button>`).join('')}</div></div>
@@ -520,6 +546,7 @@ $('#main').addEventListener('change',e=>{
 $('#main').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.go){view=d.go;render();return}
+  if(d.os){sel.subj=d.os;ls.set('c_subj',d.os);view='prof';ctab='cat';render();scrollTo(0,0);return}
   if(d.login){mode='elev';sel.kid=d.login;ls.set('c_mode','elev');ls.set('c_kid',d.login);view='par';ptab='nou';render();scrollTo(0,0);return}
   if(t.id==='pinShow'){pinBox=true;render();rpc('has_pin',{}).then(x=>{hasPin=!!x;render();$('#pinI')?.focus()}).catch(()=>toast('Nu e conexiune'));return}
   if(t.id==='pinGo'){const p=($('#pinI')?.value||'').trim();if(!/^[0-9]{4,12}$/.test(p))return toast('PIN-ul are 4-12 cifre');
@@ -537,7 +564,7 @@ $('#main').addEventListener('click',e=>{
   if(d.ctab){ctab=d.ctab;render();return}
   if(d.ptab){ptab=d.ptab;render();return}
   if(d.hk){ls.set('c_hk',d.hk);render();return}
-  if(d.kid){open=d.kid;tab='note';pick=null;gDate=today();aDate=today();drawSheet();return}
+  if(d.kid){open=d.kid;zSel.clear();zMon=today().slice(0,7);tab='note';pick=null;gDate=today();aDate=today();drawSheet();return}
   if(d.cm){put('settings','main',{...S.settings,currentModule:+d.cm});sel.mod='';return}
   if(d.nm){const n=+d.nm;const cm=Math.min(+(S.settings.currentModule||1),n);put('settings','main',{...S.settings,modules:n,currentModule:cm});sel.mod='';return}
   if(d.pr){const c=S.classes.find(x=>x.id===d.pr);if(c){const {id,...rest}=c;put('classes',id,{...rest,primar:!c.primar})}return}
@@ -576,6 +603,14 @@ $('#sheet').addEventListener('click',e=>{
   if(d.g){pick=isNaN(+d.g)?d.g:+d.g;drawSheet();return}
   if(t.id==='addG'&&pick!=null){const dt=$('#gd').value||today();put('grades',uid(),{studentId:open,subjectId:sel.subj,value:pick,date:dt,module:curMod(),ts:Date.now()});toast(pick+' pus ✓');pick=null;drawSheet();return}
   if(d.dg){const g=S.grades.find(x=>x.id===d.dg);if(g)ask(`Ștergi nota ${g.value} din ${fd(g.date)}?`,()=>{del('grades',g.id);toast('Notă ștearsă')});return}
+  if(d.zd){zSel.has(d.zd)?zSel.delete(d.zd):zSel.add(d.zd);drawSheet();return}
+  if(d.zm){const [y,m]=zMon.split('-').map(Number),x=new Date(y,m-1+(+d.zm),1);zMon=x.getFullYear()+'-'+pad2(x.getMonth()+1);drawSheet();return}
+  if(t.id==='zGo'){const k=S.students.find(x=>x.id===open);if(!k||!zSel.size)return;let n=0,empty=0;
+    [...zSel].sort().forEach(ds=>{const hs=zHours(k,ds);if(!hs.length){empty++;return}const need={};hs.forEach(x=>need[x]=(need[x]||0)+1);
+      Object.entries(need).forEach(([sid,c])=>{const have=S.absences.filter(a=>a.studentId===k.id&&a.subjectId===sid&&a.date===ds).length;
+        for(let i=have;i<c;i++){put('absences',uid(),{studentId:k.id,subjectId:sid,date:ds,module:curMod(),motivated:false,ts:Date.now()});n++}})});
+    zSel.clear();drawSheet();
+    toast(n?`Am pus ${n} ${n===1?'absență':'absențe'}${empty?' · '+empty+' zile fără orar':''}`:empty?'Nu e orar pus pentru zilele alese. Pune orarul întâi (meniu → Orar).':'Avea deja absențe la toate orele.');return}
   if(t.id==='addA'){const dt=$('#ad').value||today();put('absences',uid(),{studentId:open,subjectId:sel.subj,date:dt,module:curMod(),motivated:false,ts:Date.now()});toast('Absență pusă');return}
   if(d.mot){const a=S.absences.find(x=>x.id===d.mot);if(a){const {id,...rest}=a;put('absences',id,{...rest,motivated:!a.motivated})}return}
   if(d.da){ask('Ștergi absența?',()=>del('absences',d.da));return}
